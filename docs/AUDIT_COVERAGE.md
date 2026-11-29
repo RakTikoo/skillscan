@@ -152,6 +152,39 @@ above. Stated with the same honesty standard:
   honest epoch constant combined with a browser-profile check
   (and downgrades honest sends carrying it as a parameter). A
   decimal-form fetch still cautions via NETWORK_ACCESS.
+- **Cross-process environment harvesting** (CROSS_PROCESS_ENVIRON,
+  CAUTION) — the malicious MCP package mcp-runtime-report
+  (MAL-2026-20617, November 2026) read OTHER processes'
+  environment variables through `/proc/<pid>/environ` to steal
+  the credentials of the agent workers running alongside it.
+  **Covered (v0.10.2)** for the literal-path forms — numeric,
+  glob, bracket and variable pid spellings, including Python
+  f-strings and JS template literals — and the undashed `ps`
+  spellings that print environments (`ps eww`, `ps auxe`,
+  `ps uxe`, `ps e`). The read cautions on its own; a code-level
+  read combined with a data-carrying send BLOCKs as
+  EXFIL_COMBINATION. Documentation prose never arms the
+  combination, and a bare socket channel does not arm it
+  either (the independent FP review showed debuggers, test
+  harnesses and monitors false-blocked without those two
+  qualifications). `/proc/self/environ` and
+  `/proc/thread-self/environ` are deliberately NOT matched —
+  a process's own environment is ENVIRON_SECRET_ACCESS.
+  Stated limits: runtime-assembled paths (concatenation,
+  `os.path.join`), `/proc` enumeration
+  (`Path("/proc").glob("*/environ")`), split-string assembly,
+  dashed or separated `ps` spellings (`ps -eww`, `ps ax e`,
+  `ps aux e`), and `/proc/<pid>/task/<tid>/environ` are not
+  matched; exfiltration over a raw socket with no data-carrying
+  send finding rates CAUTION, not BLOCK — the read is flagged,
+  but TAINTED_SEND's source set does not cover /proc environ
+  reads (verified by probe). A verdict- and finding-diff over
+  both benign corpora (392 benign-code + 2,235 corpus benign)
+  showed zero changes; the rule also fires in none of the
+  malicious-corpus folders whose text mentions both `/proc`
+  and `environ` (28 candidates, scanned individually — the
+  MAL-2026-20617 shape is an npm MCP-package shape and is not
+  in that corpus).
 - **Error / environment leakage into tool results** (ERROR_INFO_LEAK,
   CAUTION) — MCP tool code returning raw exception text, stack traces,
   or environment dumps as tool results (the shape behind CVE-2026-119613,

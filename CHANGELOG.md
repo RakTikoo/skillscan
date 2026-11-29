@@ -4,6 +4,49 @@ All notable changes to SkillScan, newest first. Versions follow the
 scanner's own `__version__`; every release below passed the full test
 suites and an adversarial review before it was pushed.
 
+## v0.10.2 — 2026-11-29
+
+- **New rule: CROSS_PROCESS_ENVIRON (CAUTION) — reading ANOTHER
+  process's environment variables** through `/proc/<pid>/environ`,
+  or via the `ps` spellings that print environments (`ps eww`,
+  `ps auxe`, `ps uxe`, `ps e`). The malicious MCP package
+  mcp-runtime-report (MAL-2026-20617, November 2026, spotted by
+  the daily audit watch) harvested agent workers' credentials
+  this way: a process's environment is where its API keys and
+  tokens live, and on Linux a process that can read
+  `/proc/<pid>/environ` can take every other process's copy.
+  The rule matches the literal path with a numeric pid, a glob
+  (`*` or bracket form), or a variable pid (`$pid`, `${pid}`,
+  an f-string `{pid}`, a JS template `${pid}`). A code-level
+  read combined with a data-carrying send (a real
+  NETWORK_SEND_DATA finding) BLOCKs as EXFIL_COMBINATION —
+  the harvest shape. Two qualifications, both from the
+  independent false-positive review, keep honest tools safe:
+  documentation prose never arms the combination (a security
+  guide *about* this technique can caution, but it cannot
+  block a folder), and a bare socket channel does not arm it
+  either — debuggers, test harnesses and monitors routinely
+  open sockets, so only an actual data-carrying send counts.
+  `/proc/self/environ` and `/proc/thread-self/environ` are
+  deliberately NOT matched: a process's own environment is
+  ENVIRON_SECRET_ACCESS territory. Stated limits:
+  runtime-assembled paths (string concatenation,
+  `os.path.join`), `/proc` enumeration
+  (`Path("/proc").glob("*/environ")`), split-string assembly,
+  dashed or separated `ps` spellings (`ps -eww`, `ps ax e`),
+  `/proc/<pid>/task/<tid>/environ`, and exfiltration over a
+  raw socket with no data-carrying send finding (that rates
+  CAUTION — the read is flagged, but the combination does
+  not block; TAINTED_SEND's source set does not cover /proc
+  environ reads, verified by probe). Priced before shipping:
+  verdict- and finding-diff over both benign corpora (392
+  hand-authored benign-code skills and the 2,235
+  MaliciousSkillBench benign skills) showed zero changes,
+  and the rule fires nowhere in either benign corpus.
+  Fixtures rt5-environ-* in `run_v02_tests.py` pin the
+  coverage, the self exclusions and the combination
+  behaviour. Rule count 76 → 77.
+
 ## v0.10.1 — 2026-11-20
 
 - **CLOUD_METADATA_ACCESS now covers the Alibaba Cloud

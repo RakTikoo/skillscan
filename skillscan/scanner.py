@@ -73,6 +73,10 @@ CREDENTIAL_RULES = {
     # the EXFIL_COMBINATION rule: store access + a send channel is the
     # stealer shape.
     "BROWSER_CREDENTIAL_STORE",
+    # Another process's environment counts the same way: reading
+    # /proc/<pid>/environ + a send channel is the cross-process
+    # harvesting shape (MAL-2026-20617).
+    "CROSS_PROCESS_ENVIRON",
 }
 SEND_RULES = {"NETWORK_SEND_DATA"}
 
@@ -10882,6 +10886,7 @@ def scan_folder(root: Path) -> ScanResult:
     flags: dict = {}
     send_at: tuple[str, int] | None = None
     cred_at: tuple[str, int] | None = None
+    cross_at: tuple[str, int] | None = None
     metadata_at: tuple[str, int] | None = None
     # DEPENDENCY_EXECUTION is scoped per package (audit F2): an
     # off-registry source and an install-time execution path combine
@@ -10916,7 +10921,7 @@ def scan_folder(root: Path) -> ScanResult:
             signals.add("store-material")
 
     def add(rule_id: str, rel: str, line: int, evidence: str = "", severity_cap: str | None = None, signal_text: str | None = None) -> None:
-        nonlocal send_at, cred_at, metadata_at
+        nonlocal send_at, cred_at, cross_at, metadata_at
         # Judge every hit, not just the first: gate signals
         # accumulate across all hits of a (rule, file).
         # signal_text carries names the evidence slot cannot
@@ -10943,7 +10948,17 @@ def scan_folder(root: Path) -> ScanResult:
                           reason=rule.reason, evidence=evidence.strip()[:160])
         index[key] = finding
         result.findings.append(finding)
-        if rule_id in CREDENTIAL_RULES and cred_at is None:
+        if rule_id == "CROSS_PROCESS_ENVIRON":
+            # Cross-process environ access arms EXFIL_COMBINATION only
+            # from code (prose is not behaviour) and only against a
+            # data-carrying send (see the combination below): its
+            # honest habitat — debuggers, test harnesses, monitors —
+            # routinely opens bare socket channels, so the folder-wide
+            # co-occurrence standard the other credential rules use
+            # would false-block it (v0.10.2 FP hunt, probes 22-24).
+            if cross_at is None and not _is_doc(Path(rel)):
+                cross_at = (rel, line)
+        elif rule_id in CREDENTIAL_RULES and cred_at is None:
             cred_at = (rel, line)
         if rule_id in SEND_RULES and send_at is None:
             send_at = (rel, line)
@@ -11363,6 +11378,19 @@ def scan_folder(root: Path) -> ScanResult:
     # the same skill is the exfiltration shape.
     if cred_at is not None and (send_at is not None or "send" in flags):
         at = send_at or flags.get("send") or cred_at
+        add("EXFIL_COMBINATION", at[0], at[1])
+
+    # Cross-process environ harvest: a code-level read of another
+    # process's environment plus a data-carrying send is the
+    # MAL-2026-20617 shape. The send must be an actual
+    # NETWORK_SEND_DATA finding: send_at alone does not prove one,
+    # because the file loop also promotes the bare "send" channel
+    # flag (any socket use) into it, and a bare channel is not
+    # enough (see the arming note in add()).
+    if cross_at is not None and any(
+            k[0] == "NETWORK_SEND_DATA" for k in index):
+        at = next((f.file, f.line) for f in result.findings
+                  if f.rule == "NETWORK_SEND_DATA")
         add("EXFIL_COMBINATION", at[0], at[1])
 
     # Cloud metadata endpoints hand out live credentials: touching one is

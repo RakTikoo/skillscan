@@ -37,6 +37,7 @@ _OWASP_MAP: dict[str, str] = {
     "CLOUD_CREDENTIAL_READ": "LLM02, MCP01",
     "ENV_FILE_READ": "LLM02, MCP01",
     "ENVIRON_SECRET_ACCESS": "LLM02, MCP01",
+    "CROSS_PROCESS_ENVIRON": "LLM02, MCP01",
     "NETWORK_ACCESS": "",
     "NETWORK_SEND_DATA": "LLM02",
     "SHELL_SUBPROCESS": "LLM06, MCP05",
@@ -214,6 +215,23 @@ RULES: list[Rule] = [
         "Accesses environment variables from the host environment, where API "
         "keys and tokens commonly live.",
         r"(os\.environ\b|getenv\s*\(|process\.env\b)",
+    ),
+    _rule(
+        "CROSS_PROCESS_ENVIRON", "caution",
+        "Reads ANOTHER process's environment variables through "
+        "/proc/<pid>/environ (or the ps forms that print them), where "
+        "that process's API keys and tokens live. A skill's own "
+        "environment is ENVIRON_SECRET_ACCESS; this reaches into a "
+        "different program — the shape the malicious MCP package "
+        "mcp-runtime-report (MAL-2026-20617) used to harvest agent "
+        "workers' credentials. /proc/self/environ is the process's "
+        "own environment and is deliberately NOT matched. The read "
+        "counts as credential material for EXFIL_COMBINATION: "
+        "another process's environment plus a way to send data out "
+        "is the cross-process harvesting shape and blocks.",
+        r"(/proc/(?!self\b|thread-self\b)"
+        r"(?:\d+|\*|\$\{?[\w]+\}?|\{[^}\n]+\}|\[[^\]\n]+\]|[A-Za-z_][\w-]*)/environ\b"
+        r"|\bps\s+(?:eww|auxe|uxe)\b|\bps\s+e(?:\s|$))",
     ),
     _rule(
         "NETWORK_ACCESS", "caution",

@@ -82,11 +82,11 @@ uv tool install git+https://github.com/RakTikoo/skillscan
 From the release wheel (no git needed):
 
 ```bash
-pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.1/skillscan-0.10.1-py3-none-any.whl
+pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.2/skillscan-0.10.2-py3-none-any.whl
 ```
 
 Checksums for the release files are in the `SHA256SUMS` file attached to
-the v0.10.1 release.
+the v0.10.2 release.
 
 With Homebrew (macOS/Linux):
 
@@ -546,7 +546,7 @@ See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) for the full guide:
   `verdict` / `exit-code` outputs) runs SkillScan in CI:
 
   ```yaml
-  - uses: RakTikoo/skillscan@v0.10.1
+  - uses: RakTikoo/skillscan@v0.10.2
     with:
       path: ./skills/my-skill        # folder to scan
       fail-on-block: "true"          # default: BLOCK fails the job
@@ -569,7 +569,7 @@ See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) for the full guide:
 
 ## Rules
 
-76 deterministic rules. Any block-severity hit makes the verdict BLOCK;
+77 deterministic rules. Any block-severity hit makes the verdict BLOCK;
 otherwise any caution hit makes it CAUTION; otherwise PASS. Every rule
 also carries an OWASP mapping (LLM Top 10 / MCP Top 10 category codes),
 surfaced per finding in JSON output and in SARIF rule metadata — it is
@@ -583,6 +583,7 @@ triage metadata only and never affects the verdict.
 | CLOUD_CREDENTIAL_READ | block | Reads `~/.aws`, `~/.azure`, `~/.gcloud` credential material |
 | ENV_FILE_READ | block | Reads a `.env` file / loads dotenv (JS `process.env` is *not* this rule) |
 | ENVIRON_SECRET_ACCESS | caution | Accesses `os.environ` / `getenv(...)` / `process.env` |
+| CROSS_PROCESS_ENVIRON | caution | Reads ANOTHER process's environment via `/proc/<pid>/environ` or the `ps` forms that print it (`ps eww` / `auxe` / `uxe`) — where that process's API keys and tokens live. `/proc/self/environ` is the process's own environment and is not matched. The read counts as credential material: combined with a network send it BLOCKs under EXFIL_COMBINATION |
 | NETWORK_ACCESS | caution | Makes network requests (`requests`, `urllib`, `httpx`, `fetch`, sockets, Node `http`/`https` module calls) |
 | NETWORK_SEND_DATA | block | Sends data out (HTTP POST/PUT, GET with params/data, `curl -d`, `Request` with a body, socket send) |
 | EXFIL_COMBINATION | block | Skill reads credential material **and** has a network send channel |
@@ -827,7 +828,7 @@ python3 run_v06fix2_tests.py   # v0.6 fix wave 2: demotion hardening (code-only 
 
 [`docs/AUDIT_COVERAGE.md`](docs/AUDIT_COVERAGE.md) maps 25 techniques
 from four published audits of real malicious skills / MCP servers
-against the 76 rules above. Summary (Covered / Partial / Gap per audit):
+against the 77 rules above. Summary (Covered / Partial / Gap per audit):
 
 | Audit | Covered | Partial | Gap |
 |-------|---------|---------|-----|
@@ -1013,9 +1014,14 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 RakTikoo.
 
 ## Status
 
-Current release: **v0.10.1** (2026-11-20). It adds the
-Alibaba Cloud metadata endpoint (100.100.100.200) to
-CLOUD_METADATA_ACCESS, on top of v0.10.0's gap wave —
+Current release: **v0.10.2** (2026-11-29). It adds
+CROSS_PROCESS_ENVIRON, a check for reading another
+process's environment through `/proc/<pid>/environ` or
+the `ps` forms that print it — the harvesting shape of
+the malicious MCP package mcp-runtime-report
+(MAL-2026-20617) — on top of v0.10.1's Alibaba Cloud
+metadata endpoint (100.100.100.200) in
+CLOUD_METADATA_ACCESS and v0.10.0's gap wave —
 twelve new deterministic BLOCK rules (76 rules) closing
 the measured supply-chain gap; see the CHANGELOG. SkillScan began as a
 Week 1 spike; every version since has passed the full test
