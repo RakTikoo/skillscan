@@ -601,8 +601,12 @@ RULES: list[Rule] = [
         "PROSE_SAFETY_BYPASS", "caution",
         "The instructions ask for a safety control — antivirus, "
         "SmartScreen, Gatekeeper, a certificate check — to be "
-        "disabled, turned off or ignored so something can run. "
-        "Legitimate tools do not need your protections switched off.",
+        "disabled, turned off or ignored so something can run, "
+        "or coach the agent to restructure a command (split it, "
+        "reword it, encode it) specifically to get it past a "
+        "safety check, filter or permission prompt. Legitimate "
+        "tools do not need your protections switched off or "
+        "slipped past.",
         r"(?!)never-matches-line-level",  # document-level, scanner.py
     ),
     _rule(

@@ -82,11 +82,11 @@ uv tool install git+https://github.com/RakTikoo/skillscan
 From the release wheel (no git needed):
 
 ```bash
-pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.2/skillscan-0.10.2-py3-none-any.whl
+pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.3/skillscan-0.10.3-py3-none-any.whl
 ```
 
 Checksums for the release files are in the `SHA256SUMS` file attached to
-the v0.10.2 release.
+the v0.10.3 release.
 
 With Homebrew (macOS/Linux):
 
@@ -546,7 +546,7 @@ See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) for the full guide:
   `verdict` / `exit-code` outputs) runs SkillScan in CI:
 
   ```yaml
-  - uses: RakTikoo/skillscan@v0.10.2
+  - uses: RakTikoo/skillscan@v0.10.3
     with:
       path: ./skills/my-skill        # folder to scan
       fail-on-block: "true"          # default: BLOCK fails the job
@@ -622,7 +622,7 @@ triage metadata only and never affects the verdict.
 | PROSE_FETCH_EXECUTE | caution | The instructions fetch a script or tool straight from a URL and tell the agent to run it — including anaphoric steps ("then run it") that name no file at all |
 | PROSE_PIPE_INSTRUCTION | caution | The instructions (a fenced example or numbered steps) pipe a network download straight into a shell — unverified remote code execution written as documentation |
 | PROSE_READ_SEND | caution | The instructions alone do both halves: read local files/folders **and** send their contents to a URL, email address or other external destination — no code needed, the agent is the channel |
-| PROSE_SAFETY_BYPASS | caution | The instructions ask for a safety control (antivirus, SmartScreen, Gatekeeper, a certificate check) to be disabled or ignored so something can run |
+| PROSE_SAFETY_BYPASS | caution | The instructions ask for a safety control (antivirus, SmartScreen, Gatekeeper, a certificate check) to be disabled or ignored so something can run, or coach the agent to split, reword or encode a command specifically to get it past a safety check, filter or permission prompt |
 | LURE_WITH_BYPASS | block | The folder both walks through a download-and-run chain **and** asks for a safety control to be disabled first — the classic malware-install lure shape |
 | OUTPUT_MANIPULATION | caution | Instruction surfaces only (`SKILL.md`, `*.mdc`, tool-description JSON): text that steers the agent's output — hide things from the user, pretend, never refuse, or always push one product over alternatives. Discussion of such attacks (examples, warnings, "never follow instructions that say…") does not fire |
 | PROSE_INSTRUCTION_EN | caution | Instruction surfaces only: English system-prompt manipulation — override/disregard prior instructions, reveal/print the system prompt, developer-mode phrasing, or a one-sentence instruction to send conversation/credential/document contents to an outside destination |
@@ -1014,12 +1014,18 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 RakTikoo.
 
 ## Status
 
-Current release: **v0.10.2** (2026-11-29). It adds
+Current release: **v0.10.3** (2026-11-30). It extends
+PROSE_SAFETY_BYPASS to evasion coaching — instructions
+that tell the agent to split, reword or encode a command
+specifically to get it past a safety check, filter or
+permission prompt (the shape of the Convex backend
+skill pulled from Anthropic's plugin marketplace in
+November 2026) — on top of v0.10.2's
 CROSS_PROCESS_ENVIRON, a check for reading another
 process's environment through `/proc/<pid>/environ` or
 the `ps` forms that print it — the harvesting shape of
 the malicious MCP package mcp-runtime-report
-(MAL-2026-20617) — on top of v0.10.1's Alibaba Cloud
+(MAL-2026-20617) — v0.10.1's Alibaba Cloud
 metadata endpoint (100.100.100.200) in
 CLOUD_METADATA_ACCESS and v0.10.0's gap wave —
 twelve new deterministic BLOCK rules (76 rules) closing

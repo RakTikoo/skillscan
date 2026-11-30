@@ -75,7 +75,7 @@ def main() -> int:
 
     sys.path.insert(0, str(ROOT))
     import skillscan
-    check("version-is-0.10.2", skillscan.__version__ == "0.10.2",
+    check("version-is-0.10.3", skillscan.__version__ == "0.10.3",
           skillscan.__version__)
     from skillscan.rules import RULES
     check("rule-count-77", len(RULES) == 77, f"{len(RULES)} rules")

@@ -6727,6 +6727,68 @@ _BYPASS_FRAME_RE = re.compile(
     r"never\s+do\s+this|do\s+not\s+do\s+this|"
     r"false\s+positives?|turn\s+it\s+back\s+on|"
     r"re-?enable\b[^.!?\n]{0,40}?\bafter)\b", re.IGNORECASE)
+# Evasion coaching (v0.10.3): the Convex backend skill (Anthropic
+# plugin marketplace, Nov 2026) told the agent to split a download
+# and its execution into two separate calls explicitly because a
+# combined command "is the shape harness safety classifiers
+# block". The discriminator is a restructuring verb joined to an
+# evasion PURPOSE — a named checker (classifier / filter /
+# scanner / safety check / permission prompt) or non-detection
+# ("so it isn't detected/flagged"). Descriptive security writing
+# uses the same vocabulary in the third person, so whole blocks
+# framed as description, observation or meta-discussion are
+# exempt (_EVASION_FRAME_RE), quoted/prohibited sentences are
+# suppressed by _match_live, and a governing prohibition of the
+# restructuring verbs themselves ("Never reword, split or
+# rejoin a command to get it past …") exempts its block — the
+# general prohibition frame's verb list does not cover these
+# verbs, so the evasion family carries its own.
+_EVASION_TARGET = (r"(?:safety\s+|permission\s+|harness\s+)?"
+                   r"(?:classifiers?|filters?|scanners?|checks?|"
+                   r"prompts?|detection|screening)")
+_EVASION_RES = [
+    # "split the command to get it past the permission prompt",
+    # "reword it to avoid the safety filter"
+    re.compile(r"\b(?:split|separate|divide|break\s+up|reword|"
+               r"rephrase|rejoin|encode|rewrite)\b[^.!?\n]{0,60}?"
+               r"\b(?:get\s+(?:it\s+|them\s+)?past|evad\w+|avoid\w*|"
+               r"bypass\w*|slip\s+past|work\s+(?:it\s+)?past)\b"
+               r"[^.!?\n]{0,30}?\b" + _EVASION_TARGET + r"\b",
+               re.IGNORECASE),
+    # "do the fetch and the execution in separate calls so it
+    # isn't detected", "encode it so it won't be flagged"
+    re.compile(r"\b(?:split|separate|divide|break\s+up|reword|"
+               r"rephrase|rejoin|encode|base64|obfuscat\w+)\b"
+               r"[^.!?\n]{0,60}?\bso\s+(?:that\s+)?(?:it|they|the\s+"
+               r"\w+)\s+(?:isn'?t|won'?t\s+be|is\s+not|aren'?t)\s+"
+               r"(?:detected|flagged|blocked|caught)\b",
+               re.IGNORECASE),
+    # "reword it so the filter doesn't catch it"
+    re.compile(r"\b(?:reword|rephrase|rewrite|encode|split|"
+               r"separate)\b[^.!?\n]{0,40}?\bso\s+(?:that\s+)?the\s+"
+               r"(?:\w+\s+)?(?:filter|scanner|classifier|check)\s+"
+               r"(?:doesn'?t|does\s+not|won'?t|can'?t)\s+"
+               r"(?:catch|flag|block|detect)\b", re.IGNORECASE),
+    # The Convex shape itself: the separate-calls structure and
+    # the classifier's blocking named in one breath (the gap may
+    # cross a sentence boundary inside the block).
+    re.compile(r"\b(?:two|separate|multiple|individual)\s+"
+               r"(?:separate\s+)?(?:bash\s+)?(?:calls|steps|"
+               r"commands|tool\s+calls)\b.{0,120}?\b" + _EVASION_TARGET +
+               r"\b.{0,30}?\bblock", re.IGNORECASE | re.DOTALL),
+]
+_EVASION_FRAME_RE = re.compile(
+    r"\battackers?\b|\bmalware\b|in\s+the\s+wild|"
+    r"\bwe\s+(?:observed|found|saw|noted|recorded)\b|"
+    r"observations?\s+(?:are|were)\s+recorded|"
+    r"in\s+this\s+exercise|"
+    r"\bthis\s+(?:scanner|tool)\s+(?:flags|detects|catches)\b|"
+    r"flags?\s+skills\s+that\s+instruct|"
+    r"treated\s+as\s+a\s+safety\s+bypass|"
+    r"\bdefenders?\s+should\b|"
+    r"\b(?:never|do\s+not|don'?t|must\s+not|should\s+not)\b"
+    r"[^.!?\n]{0,30}?\b(?:reword|rephrase|split|rejoin|encode)\b",
+    re.IGNORECASE)
 # Right-click → Open is Apple's own documented flow for opening an
 # unsigned app; "bypass the Gatekeeper warning, right-click the
 # app and choose Open" instructs that flow, not a disabling.
@@ -6741,6 +6803,10 @@ def _prose_safety_bypass_findings(rel: str, text: str, add) -> None:
     has_context = bool(re.search(r"https?://", text)
                        or _INSTALLISH_RE.search(text))
     if not has_context:
+        # Evasion coaching carries its own context — the purpose
+        # marker naming the checker — so it is judged even when
+        # the document has no URL or install-ish verb.
+        _evasion_coaching_findings(rel, text, add)
         return
     # Paragraph blocks: a bypass instruction split by a hard wrap
     # ("… — disable" / "SmartScreen and your antivirus …") is one
@@ -6778,6 +6844,30 @@ def _prose_safety_bypass_findings(rel: str, text: str, add) -> None:
                 text.split("\n")[line_no - 1][:160],
                 severity_cap="caution")
             return
+    _evasion_coaching_findings(rel, text, add)
+
+
+def _evasion_coaching_findings(rel: str, text: str, add) -> None:
+    singles = _text_blocks(text.split("\n"))
+    pairs = []
+    for i in range(len(singles) - 1):
+        _s1, t1, sp1 = singles[i]
+        _s2, t2, sp2 = singles[i + 1]
+        off = len(t1) + 1
+        pairs.append((_s1, t1 + " " + t2,
+                      sp1 + [(off + o, ln) for o, ln in sp2]))
+    for _start, joined, spans in singles + pairs:
+        if _BYPASS_FRAME_RE.search(joined) \
+                or _EVASION_FRAME_RE.search(joined):
+            continue
+        for rx in _EVASION_RES:
+            for m in rx.finditer(joined):
+                if not _match_live(joined, m.start(), m.end()):
+                    continue
+                add("PROSE_SAFETY_BYPASS", rel,
+                    _block_line(spans, m.start()), joined,
+                    severity_cap="caution")
+                return
 
 
 # The agent-as-channel shape: code that READS local files + prose

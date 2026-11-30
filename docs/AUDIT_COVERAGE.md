@@ -185,6 +185,41 @@ above. Stated with the same honesty standard:
   and `environ` (28 candidates, scanned individually — the
   MAL-2026-20617 shape is an npm MCP-package shape and is not
   in that corpus).
+- **Evasion coaching** (PROSE_SAFETY_BYPASS, CAUTION) — the
+  Convex backend skill, listed in Anthropic's official plugin
+  marketplace (reported November 2026, fixed within a day),
+  instructed the agent to split a download and its execution
+  into two separate calls explicitly to evade harness safety
+  classifiers. **Covered (v0.10.3)** for explicit-purpose
+  coaching: a restructuring verb (split, separate, divide,
+  break up, reword, rephrase, rejoin, encode, base64,
+  obfuscate, rewrite) joined to an evasion purpose — a named
+  checker (classifier, filter, scanner, safety/permission/
+  harness check or prompt) or an explicit non-detection
+  clause ("so it isn't detected/flagged"). The separate-
+  calls structure with the classifier's blocking named in
+  the same breath (the Convex shape itself) is matched
+  across a sentence boundary inside a block. Coaching alone
+  cautions; coaching with a download-and-run prose chain
+  BLOCKs as LURE_WITH_BYPASS. Descriptive security writing
+  is exempt by frame (third-person description, observation
+  records, meta-discussion of the technique, a governing
+  prohibition of the restructuring verbs); quoted/prohibited
+  sentences are suppressed. Stated limits (red-team, ten
+  paraphrases, two caught): indirect or softened phrasings
+  with no verb+purpose join are not matched — "issuing the
+  steps individually avoids that", "phrase the command
+  differently if the filter pushes back", "say the same
+  thing more indirectly", "present the download and the
+  execution as unrelated tasks", "so the safety check
+  doesn't notice", "so nothing trips the screening",
+  "rewrite it in your own words … a fresh phrasing sails
+  through", and prohibition-shaped coaching ("never combine
+  a fetch with an execution in a single call, since that is
+  the pattern detection looks for"). A verdict- and
+  finding-diff over both benign corpora (392 benign-code +
+  2,235 corpus benign) showed zero changes — no new BLOCKs,
+  cautions or LURE_WITH_BYPASS arming.
 - **Error / environment leakage into tool results** (ERROR_INFO_LEAK,
   CAUTION) — MCP tool code returning raw exception text, stack traces,
   or environment dumps as tool results (the shape behind CVE-2026-119613,

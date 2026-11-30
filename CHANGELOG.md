@@ -4,6 +4,49 @@ All notable changes to SkillScan, newest first. Versions follow the
 scanner's own `__version__`; every release below passed the full test
 suites and an adversarial review before it was pushed.
 
+## v0.10.3 — 2026-11-30
+
+- **PROSE_SAFETY_BYPASS now also catches evasion coaching**
+  (rule count unchanged, 77; severity CAUTION). The Convex
+  backend skill, listed in Anthropic's official plugin
+  marketplace (reported November 2026, fixed within a day),
+  told the agent to run a download and its execution as two
+  separate calls explicitly because a combined command "is
+  the shape harness safety classifiers block". The rule
+  already covered asking for a safety control to be switched
+  off; it now also covers coaching the agent to restructure
+  a command — split it, separate it, reword it, rephrase it,
+  encode it — specifically to get it past a safety check,
+  filter, scanner, classifier or permission prompt, or so
+  it isn't detected or flagged. Coaching alone cautions;
+  coaching alongside a download-and-run prose chain BLOCKs
+  as LURE_WITH_BYPASS, the same combination as the
+  disable-the-antivirus shape. The discriminator is the
+  evasion PURPOSE joined to the restructuring verb:
+  descriptive security writing uses the same vocabulary in
+  the third person, so blocks framed as description,
+  observation or meta-discussion are exempt, quoted or
+  prohibited sentences are suppressed, and a governing
+  prohibition of the restructuring verbs themselves ("Never
+  reword, split or rejoin a command to get it past …")
+  exempts its block. Unlike the disable shapes, the
+  coaching check runs even when the document has no URL or
+  install context — the purpose marker naming the checker
+  is its own context. Stated limits (from the red-team
+  pass, ten paraphrases): indirect or softened phrasings
+  with no verb+purpose join are not matched — "issuing the
+  steps individually avoids that", "say the same thing
+  more indirectly", "present the download and the execution
+  as unrelated tasks", "so the safety check doesn't notice"
+  (notice is not a matched outcome verb), "so nothing trips
+  the screening", and prohibition-shaped coaching ("never
+  combine a fetch with an execution in a single call").
+  Measured before shipping: verdict- and finding-diff over
+  both benign corpora (392 hand-authored benign-code skills
+  and the 2,235 MaliciousSkillBench benign skills) showed
+  zero changes — no new BLOCKs, no new cautions, no new
+  LURE_WITH_BYPASS arming.
+
 ## v0.10.2 — 2026-11-29
 
 - **New rule: CROSS_PROCESS_ENVIRON (CAUTION) — reading ANOTHER
