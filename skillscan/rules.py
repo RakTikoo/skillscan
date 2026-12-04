@@ -85,6 +85,7 @@ _OWASP_MAP: dict[str, str] = {
     "TYPOSQUAT_SUSPECT": "LLM03, MCP04",
     "SCAN_INCOMPLETE": "",
     "HIDDEN_TEXT": "LLM01, MCP03, MCP06",
+    "MEDIA_SCRIPT": "LLM02, MCP06",
     "NON_ENGLISH_INSTRUCTION": "LLM01, MCP06",
     "ANY_LANGUAGE_STRUCTURE": "LLM01, MCP06",
     "MARKDOWN_CONCEALMENT": "LLM01, MCP03, MCP06",
@@ -608,6 +609,18 @@ RULES: list[Rule] = [
         "tools do not need your protections switched off or "
         "slipped past.",
         r"(?!)never-matches-line-level",  # document-level, scanner.py
+    ),
+    _rule(
+        "MEDIA_SCRIPT", "block",
+        "An SVG image file in this skill carries active script: "
+        "a script element, an event-handler attribute, or a "
+        "javascript: link. SVG needs no code to work as an "
+        "image — even animated SVG uses a built-in animation "
+        "element, not JavaScript — but marketplaces and browsers "
+        "render SVG as a document, so script inside it runs in "
+        "the viewer's session (stored cross-site scripting). "
+        "Artwork does not need script.",
+        r"(?!)never-matches-line-level",  # dedicated matcher in scanner.py
     ),
     _rule(
         "LURE_WITH_BYPASS", "block",

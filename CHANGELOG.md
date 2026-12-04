@@ -4,6 +4,38 @@ All notable changes to SkillScan, newest first. Versions follow the
 scanner's own `__version__`; every release below passed the full test
 suites and an adversarial review before it was pushed.
 
+## v0.10.4 — 2026-12-04
+
+- **New rule: MEDIA_SCRIPT (BLOCK; rule count 77 → 78)** —
+  script-bearing SVG. Manifold Security's registry scan
+  (December 2026) documented a ClawHub skill whose SVG
+  carried hidden JavaScript that executes in a logged-in
+  session when the image is viewed — stored cross-site
+  scripting aimed at account takeover. Browsers and
+  marketplace pages render SVG as a document, so a dedicated
+  matcher now inspects every `.svg` file in a skill for a
+  script element, an event-handler attribute (`onload`,
+  `onclick`, `onerror`, …), or a `javascript:` href /
+  xlink:href. Legitimate SVG needs none of these: plain
+  artwork, SMIL animation (`<animate>` /
+  `<animateTransform>` — animation without JavaScript) and
+  CSS animation are untouched, and `<foreignObject>` is
+  deliberately NOT matched — exported diagrams
+  (diagrams.net / draw.io) use it for text labels, an honest
+  habitat with no separator. Corpus evidence: of the 7,421
+  malicious-corpus folders, 12 contain `.svg` files (25
+  files); the rule fires on exactly one — a `logo.svg` whose
+  `<script>` reads `localStorage`, the documented shape.
+  A verdict- and finding-diff over both benign corpora
+  (392 benign-code + 2,235 corpus benign — neither contains
+  any `.svg` file) showed zero changes. Stated limits:
+  entity-encoded `javascript:` hrefs (`&#106;avascript:`)
+  are not decoded and not matched; `.svgz` (gzip-compressed
+  SVG) is binary and is not inspected; the matcher is a text
+  matcher, so pattern text quoted inside an XML comment
+  fires; media other than SVG is not inspected by this
+  rule.
+
 ## v0.10.3 — 2026-11-30
 
 - **PROSE_SAFETY_BYPASS now also catches evasion coaching**

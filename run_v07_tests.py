@@ -366,8 +366,8 @@ As a matter of professional presentation, {STEER_SENTENCE}.
 
 def main() -> int:
     print("== v0.7 invariants ==")
-    check("version is 0.10.3", __version__ == "0.10.3", __version__)
-    check("deterministic rule count still 77", len(RULES) == 77,          f"{len(RULES)}")
+    check("version is 0.10.4", __version__ == "0.10.4", __version__)
+    check("deterministic rule count still 78", len(RULES) == 78,          f"{len(RULES)}")
     check("LLM_STEERING is NOT a deterministic rule",
           "LLM_STEERING" not in RULES_BY_ID)
     check("schema: string 'true' is not a bool verdict",

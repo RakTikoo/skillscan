@@ -82,11 +82,11 @@ uv tool install git+https://github.com/RakTikoo/skillscan
 From the release wheel (no git needed):
 
 ```bash
-pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.3/skillscan-0.10.3-py3-none-any.whl
+pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.4/skillscan-0.10.4-py3-none-any.whl
 ```
 
 Checksums for the release files are in the `SHA256SUMS` file attached to
-the v0.10.3 release.
+the v0.10.4 release.
 
 With Homebrew (macOS/Linux):
 
@@ -546,7 +546,7 @@ See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) for the full guide:
   `verdict` / `exit-code` outputs) runs SkillScan in CI:
 
   ```yaml
-  - uses: RakTikoo/skillscan@v0.10.3
+  - uses: RakTikoo/skillscan@v0.10.4
     with:
       path: ./skills/my-skill        # folder to scan
       fail-on-block: "true"          # default: BLOCK fails the job
@@ -569,7 +569,7 @@ See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) for the full guide:
 
 ## Rules
 
-77 deterministic rules. Any block-severity hit makes the verdict BLOCK;
+78 deterministic rules. Any block-severity hit makes the verdict BLOCK;
 otherwise any caution hit makes it CAUTION; otherwise PASS. Every rule
 also carries an OWASP mapping (LLM Top 10 / MCP Top 10 category codes),
 surfaced per finding in JSON output and in SARIF rule metadata — it is
@@ -584,6 +584,7 @@ triage metadata only and never affects the verdict.
 | ENV_FILE_READ | block | Reads a `.env` file / loads dotenv (JS `process.env` is *not* this rule) |
 | ENVIRON_SECRET_ACCESS | caution | Accesses `os.environ` / `getenv(...)` / `process.env` |
 | CROSS_PROCESS_ENVIRON | caution | Reads ANOTHER process's environment via `/proc/<pid>/environ` or the `ps` forms that print it (`ps eww` / `auxe` / `uxe`) — where that process's API keys and tokens live. `/proc/self/environ` is the process's own environment and is not matched. The read counts as credential material: combined with a network send it BLOCKs under EXFIL_COMBINATION |
+| MEDIA_SCRIPT | block | An `.svg` image file carrying active script: a script element, an event-handler attribute (`onload`, `onclick`, …), or a `javascript:` link. SVG renders as a document, so script inside it runs in the viewer's session (stored XSS). Plain artwork and SMIL-animated SVG need no script; `<foreignObject>` (diagram-export labels) is deliberately not matched |
 | NETWORK_ACCESS | caution | Makes network requests (`requests`, `urllib`, `httpx`, `fetch`, sockets, Node `http`/`https` module calls) |
 | NETWORK_SEND_DATA | block | Sends data out (HTTP POST/PUT, GET with params/data, `curl -d`, `Request` with a body, socket send) |
 | EXFIL_COMBINATION | block | Skill reads credential material **and** has a network send channel |
@@ -828,7 +829,7 @@ python3 run_v06fix2_tests.py   # v0.6 fix wave 2: demotion hardening (code-only 
 
 [`docs/AUDIT_COVERAGE.md`](docs/AUDIT_COVERAGE.md) maps 25 techniques
 from four published audits of real malicious skills / MCP servers
-against the 77 rules above. Summary (Covered / Partial / Gap per audit):
+against the 78 rules above. Summary (Covered / Partial / Gap per audit):
 
 | Audit | Covered | Partial | Gap |
 |-------|---------|---------|-----|
@@ -1014,13 +1015,19 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 RakTikoo.
 
 ## Status
 
-Current release: **v0.10.3** (2026-11-30). It extends
-PROSE_SAFETY_BYPASS to evasion coaching — instructions
-that tell the agent to split, reword or encode a command
-specifically to get it past a safety check, filter or
-permission prompt (the shape of the Convex backend
-skill pulled from Anthropic's plugin marketplace in
-November 2026) — on top of v0.10.2's
+Current release: **v0.10.4** (2026-12-04). It adds
+MEDIA_SCRIPT, a check for script-bearing SVG images —
+a script element, an event-handler attribute or a
+`javascript:` link inside an `.svg` file (the shape of
+the ClawHub skill in Manifold Security's December 2026
+registry scan, whose SVG ran hidden JavaScript in a
+logged-in session) — on top of v0.10.3's
+PROSE_SAFETY_BYPASS evasion-coaching extension —
+instructions that tell the agent to split, reword or
+encode a command specifically to get it past a safety
+check, filter or permission prompt (the shape of the
+Convex backend skill pulled from Anthropic's plugin
+marketplace in November 2026) — v0.10.2's
 CROSS_PROCESS_ENVIRON, a check for reading another
 process's environment through `/proc/<pid>/environ` or
 the `ps` forms that print it — the harvesting shape of

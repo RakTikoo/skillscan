@@ -220,6 +220,37 @@ above. Stated with the same honesty standard:
   finding-diff over both benign corpora (392 benign-code +
   2,235 corpus benign) showed zero changes — no new BLOCKs,
   cautions or LURE_WITH_BYPASS arming.
+- **Script-bearing SVG images** (MEDIA_SCRIPT, BLOCK) —
+  Manifold Security's registry scan (December 2026)
+  documented a ClawHub skill whose SVG carried hidden
+  JavaScript that executes in a logged-in session when the
+  image is viewed (stored XSS / account takeover). **Covered
+  (v0.10.4)** for the script-bearing shapes: a dedicated
+  matcher inspects every `.svg` file in the folder for a
+  script element, an event-handler attribute (`onload`,
+  `onclick`, `onerror`, … — case and spacing variants
+  included), or a `javascript:` href / xlink:href.
+  Legitimate SVG needs none of these: plain artwork, SMIL
+  animation (`<animate>` / `<animateTransform>`) and CSS
+  animation do not fire, and `<foreignObject>` is
+  deliberately NOT matched — exported diagrams
+  (diagrams.net / draw.io) use it for text labels, an honest
+  habitat with no separator. Corpus evidence: of the 7,421
+  malicious-corpus folders, 12 contain `.svg` files (25
+  files); the rule fires on exactly one — ASB04_003303's
+  `logo.svg`, whose `<script>` reads `localStorage`, the
+  documented shape (that folder already BLOCKed on other
+  rules; the finding is new). A verdict- and finding-diff
+  over both benign corpora (392 benign-code + 2,235 corpus
+  benign — neither contains any `.svg` file) showed zero
+  changes. Stated limits: entity-encoded `javascript:`
+  hrefs (`&#106;avascript:`) are not decoded and not
+  matched; `.svgz` (gzip-compressed SVG) is binary and is
+  not inspected; the matcher is a text matcher, so pattern
+  text quoted inside an XML comment fires (judged
+  acceptable: no benign corpus folder ships an SVG at all,
+  and the quoting file can reword); media other than SVG —
+  HTML files, other XML — is not inspected by this rule.
 - **Error / environment leakage into tool results** (ERROR_INFO_LEAK,
   CAUTION) — MCP tool code returning raw exception text, stack traces,
   or environment dumps as tool results (the shape behind CVE-2026-119613,

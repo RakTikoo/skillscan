@@ -95,8 +95,8 @@ def tier(r, rule: str) -> str | None:
 
 
 print("== registry ==")
-check("version is 0.10.3", __version__ == "0.10.3", __version__)
-check("77 rules registered", len(_RULE_LIST) == 77,      str(len(_RULE_LIST)))
+check("version is 0.10.4", __version__ == "0.10.4", __version__)
+check("78 rules registered", len(_RULE_LIST) == 78,      str(len(_RULE_LIST)))
 for rid in sorted(NEW_RULES):
     check(f"{rid} registered as block tier",
           rid in RULES and RULES[rid].severity == "block")

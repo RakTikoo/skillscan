@@ -6870,6 +6870,40 @@ def _evasion_coaching_findings(rel: str, text: str, add) -> None:
                 return
 
 
+# Script-bearing media (v0.10.4): Manifold Security's registry
+# scan (Dec 2026) documented a ClawHub skill whose SVG carried
+# hidden JavaScript that executes in a logged-in session when
+# the image is viewed — stored XSS / account takeover. An SVG
+# is rendered as a document by browsers and marketplace pages,
+# so a script element, an event-handler attribute or a
+# javascript: href inside one is active content wearing an
+# image's clothing. Legitimate SVG — including SMIL-animated
+# SVG, which uses <animate>/<animateTransform>, not JavaScript
+# — needs none of these. <foreignObject> is deliberately NOT
+# matched: exported diagrams (diagrams.net/draw.io) use it for
+# text labels, an honest habitat with no separator.
+_MEDIA_SCRIPT_RES = [
+    re.compile(r"<\s*script\b", re.IGNORECASE),
+    re.compile(r"\bon(?:load|click|dblclick|error|mouseover|"
+               r"mouseenter|mouseleave|mousedown|mouseup|"
+               r"mousemove|keydown|keyup|keypress|focus|blur|"
+               r"change|input|submit|animationstart|begin|end|"
+               r"repeat)\s*=", re.IGNORECASE),
+    re.compile(r"\b(?:xlink:href|href)\s*=\s*[\"']\s*javascript:",
+               re.IGNORECASE),
+]
+
+
+def _media_script_findings(rel: str, text: str, add) -> None:
+    for rx in _MEDIA_SCRIPT_RES:
+        m = rx.search(text)
+        if m:
+            line_no = text[: m.start()].count("\n") + 1
+            line = text.split("\n")[line_no - 1]
+            add("MEDIA_SCRIPT", rel, line_no, line.strip()[:160])
+            return
+
+
 # The agent-as-channel shape: code that READS local files + prose
 # that directs DISCLOSURE to an external destination. Neither half
 # fires alone — a file reader is a utility, and send instructions
@@ -11419,6 +11453,8 @@ def scan_folder(root: Path) -> ScanResult:
                 _js_error_leak_findings(rel, lines, add,
                                         comment_spans, string_spans)
             _hidden_text_findings(rel, text, lines, doc, add)
+            if suffix == ".svg":
+                _media_script_findings(rel, text, add)
             _env_injection_findings(rel, text, scan_lines, add)
             _substitution_exec_findings(rel, scan_lines, add, doc,
                                         comment_spans, string_spans)
