@@ -388,23 +388,24 @@ the default Qwen 34.1% → 43.2%). The benign set has since
 been judged by a weak model: gemini-3.5-flash-lite reviewed
 258 of 259 held-out benign skills with **0 false BLOCKs and
 0 added CAUTIONs** — combined verdicts identical to offline.
-The default Qwen's benign-set run was stopped by its
-free-tier limit after 2 calls, so that preset's benign rate
-at corpus scale remains unmeasured; its malicious-set lift
-above is measured. That completes the v0.7 picture, per
-model. The deterministic benchmark figures below are
-offline-mode numbers and do not change.
+The default Qwen's benign-set run completed on 2026-11-23:
+all 259 held-out benign skills recorded, 248 judged (11
+unavailable across free-tier windows), with **0 false BLOCKs
+and exactly 1 added CAUTION** — combined verdicts differ
+from offline on one skill. That completes the v0.7 picture,
+per model, and Qwen stays the default preset. The
+deterministic benchmark figures below are offline-mode
+numbers and do not change.
 
 **What remains open** (updated on every push; last updated
-2026-11-19):
+2026-12-14):
 
-- **Qwen's benign set is still being priced.** The run is
-  resumable and continues daily across free-tier windows until
-  all 259 held-out benign skills are judged. Until it
-  completes, the default preset's corpus-scale benign rate
-  stays labelled unmeasured above, and the choice of default
-  model stays open. Gemini's picture is complete: measured on
-  both sets, 0 false BLOCKs, 0 added CAUTIONs.
+- **Qwen's benign set is priced (completed 2026-11-23).**
+  All 259 held-out benign skills recorded, 248 judged,
+  0 false BLOCKs, 1 added CAUTION — the default preset's
+  corpus-scale benign rate is measured, and Qwen stays the
+  default. Gemini's picture is likewise complete: measured
+  on both sets, 0 false BLOCKs, 0 added CAUTIONs.
 - **The promotion programme is concluded: one of eight
   measured combinations shipped.** Eight CAUTION combinations
   were measured as candidate promotions to BLOCK. Only
@@ -857,10 +858,11 @@ SkillScan's own measured rates on a public labelled corpus —
 2,235 benign), pinned at GitHub commit
 `893afd609be22a2dfac5a2b94bbebb4eeb99515e` and Hugging Face
 revision `d4b42ce5766a6e0359c987cf59c1007cb3795a90`. First run
-2026-11-11 with SkillScan v0.6.0; re-run 2026-11-19 with the
-current tree (76 deterministic rules, including the
-gap-wave rules described below) — the figures below are
-that run, made with the deterministic offline mode only
+2026-11-11 with SkillScan v0.6.0; re-run 2026-11-19 (76
+deterministic rules, including the gap-wave rules described
+below); re-run again 2026-12-14 with SkillScan v0.10.4
+(78 deterministic rules) — the figures below are the
+December run, made with the deterministic offline mode only
 (no `--llm`). Malicious skills were scanned as
 complete extracted folders; benign skills are shipped by the
 benchmark as frozen text, so each was scanned as a single
@@ -870,21 +872,24 @@ text only. Full methodology, counting rules and caveats:
 
 | Set | Skills | BLOCK | CAUTION | PASS |
 |-----|--------|-------|---------|------|
-| Malicious | 7,421 | **54.2%** (4,019) | 28.3% (2,097) | 17.6% (1,305) |
+| Malicious | 7,421 | **54.2%** (4,020) | 28.2% (2,096) | 17.6% (1,305) |
 | Benign | 2,235 | 0% false BLOCKs (0) | 24.7% (551) | 75.3% (1,684) |
 
 Detection at BLOCK+CAUTION (flagged at any severity): **82.4%**
 (6,116 of 7,421) of malicious skills; 24.7% of benign skills
 were flagged at any severity, all as CAUTION. Median scan time
-was ~106 ms per malicious skill (p95 ~600 ms) and ~44 ms per
-benign skill.
+in the 2026-11-19 run was ~106 ms per malicious skill
+(p95 ~600 ms) and ~44 ms per benign skill; the 2026-12-14
+re-run's timings were measured on a heavily shared machine
+under unrelated load and are not comparable, so they are
+not quoted here.
 
 Detection by attack family (multi-label membership; BLOCK /
-BLOCK+CAUTION). The BLOCK column is the 2026-11-19 run;
-BLOCK+CAUTION is unchanged from the v0.8.0 run except for
-one skill (see the fix wave below), because the promotion
-and the gap wave only moved skills that were already
-flagged:
+BLOCK+CAUTION). Both columns are the 2026-12-14 run. Against
+the 2026-11-19 run exactly one cell moved — data
+exfiltration BLOCK 35.3% → 35.7%, one skill (see "What
+moved in this run (2026-12-14)" below) — because the four
+releases since changed almost nothing on this corpus:
 
 | Family | Skills | BLOCK | BLOCK+CAUTION |
 |--------|--------|-------|---------------|
@@ -893,13 +898,33 @@ flagged:
 | Credential access | 197 | 55.3% | 95.9% |
 | Persistence / control | 249 | 68.3% | 90.0% |
 | Instruction / goal manipulation | 1,560 | 72.1% | 86.2% |
-| Data exfiltration / disclosure | 266 | 35.3% | 83.8% |
+| Data exfiltration / disclosure | 266 | 35.7% | 83.8% |
 | Resource / availability abuse | 330 | 46.4% | 90.3% |
 | Dependency / supply chain | 167 | 77.2% | 87.4% |
 | Defense evasion / obfuscation | 20 | 10.0% | 100% |
 | Integrity / output manipulation | 97 | 2.1% | 28.9% |
 | Discovery / reconnaissance | 5 | 20.0% | 20.0% |
 | (No category assigned) | 2,591 | 30.3% | 67.5% |
+
+### What moved in this run (2026-12-14)
+
+Four releases landed after the 2026-11-19 run — v0.10.1
+(Alibaba Cloud metadata endpoint), v0.10.2
+(`CROSS_PROCESS_ENVIRON`), v0.10.3 (evasion-coaching prose)
+and v0.10.4 (`MEDIA_SCRIPT`) — and on this corpus they moved
+**exactly one skill**: one malicious folder's `logo.svg`
+carries a `<script>` reading `localStorage`, the stored-XSS
+shape `MEDIA_SCRIPT` was built from, and it moved CAUTION →
+BLOCK. That is the whole headline delta (BLOCK 4,019 →
+4,020). The other three changes are honest zeros here, each
+matching its ship-time pricing: the Alibaba metadata shape
+is not in this corpus (`CLOUD_METADATA_ACCESS` fires on the
+same 11 folders as before), the `/proc/<pid>/environ`
+harvest shape postdates the corpus (`CROSS_PROCESS_ENVIRON`
+fires 0 times), and the evasion-coaching extension fires on
+the same 10 folders the rule already caught. The benign
+side is verdict- and finding-identical to 2026-11-19 on
+both benign sets — 0 false BLOCKs, nothing newly flagged.
 
 ### What moved in this run (2026-11-19)
 

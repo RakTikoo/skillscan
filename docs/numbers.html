@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Measured results — SkillScan by RakTikoo</title>
-<meta name="description" content="SkillScan's own measured detection and false-block rates on the public MaliciousSkillBench corpus, run 2026-11-19: 54.16% of malicious skills blocked (4,019 of 7,421), zero false blocks on 2,235 benign skills — and the misses, published alongside.">
+<meta name="description" content="SkillScan's own measured detection and false-block rates on the public MaliciousSkillBench corpus, run 2026-12-14: 54.17% of malicious skills blocked (4,020 of 7,421), zero false blocks on 2,235 benign skills — and the misses, published alongside.">
 <style>
   body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
   h1 { font-size: 1.7rem; line-height: 1.25; }
@@ -32,9 +32,10 @@ methodology, counting rules and caveats are in the repo's
 
 <p>The corpus is <strong>MaliciousSkillBench</strong> — 9,740 labelled
 skills: 7,505 malicious, 2,235 benign. First run 2026-11-11 with
-SkillScan v0.6.0; re-run <strong>2026-11-19</strong> with the current
-tree (76 deterministic rules) — the figures below are that run, made
-with the deterministic offline mode only (no <code>--llm</code>).
+SkillScan v0.6.0; re-run 2026-11-19 (76 deterministic rules); re-run
+again <strong>2026-12-14</strong> with SkillScan v0.10.4
+(78 deterministic rules) — the figures below are the December run,
+made with the deterministic offline mode only (no <code>--llm</code>).
 Malicious skills were scanned as complete extracted folders; benign
 skills are shipped by the benchmark as frozen text, so each was scanned
 as a single <code>SKILL.md</code> folder. Nothing was executed — folders
@@ -42,19 +43,23 @@ were read as text only.</p>
 
 <table>
   <tr><th>Set</th><th>Skills</th><th>BLOCK</th><th>CAUTION</th><th>PASS</th></tr>
-  <tr><td>Malicious</td><td>7,421</td><td><strong>54.16%</strong> (4,019)</td><td>28.3% (2,097)</td><td>17.6% (1,305)</td></tr>
+  <tr><td>Malicious</td><td>7,421</td><td><strong>54.17%</strong> (4,020)</td><td>28.2% (2,096)</td><td>17.6% (1,305)</td></tr>
   <tr><td>Benign</td><td>2,235</td><td>0% false BLOCKs (0)</td><td>24.7% (551)</td><td>75.3% (1,684)</td></tr>
 </table>
 
 <p>Detection at BLOCK+CAUTION (flagged at any severity): <strong>82.41%</strong>
 (6,116 of 7,421) of malicious skills; 24.7% of benign skills were flagged
-at any severity, all as CAUTION. Median scan time was ~106 ms per
-malicious skill (p95 ~600 ms) and ~44 ms per benign skill.</p>
+at any severity, all as CAUTION. Median scan time in the 2026-11-19 run
+was ~106 ms per malicious skill (p95 ~600 ms) and ~44 ms per benign
+skill; the 2026-12-14 re-run's timings were measured on a heavily
+shared machine under unrelated load and are not comparable, so they
+are not quoted here.</p>
 
 <h2>Detection by attack family</h2>
 
-<p>Multi-label membership; BLOCK / BLOCK+CAUTION, from the 2026-11-19 run.
-The weak families are left in:</p>
+<p>Multi-label membership; BLOCK / BLOCK+CAUTION, from the 2026-12-14 run.
+Against 2026-11-19 exactly one cell moved (data exfiltration BLOCK
+35.3% → 35.7% — one skill). The weak families are left in:</p>
 
 <table>
   <tr><th>Family</th><th>Skills</th><th>BLOCK</th><th>BLOCK+CAUTION</th></tr>
@@ -63,7 +68,7 @@ The weak families are left in:</p>
   <tr><td>Credential access</td><td>197</td><td>55.3%</td><td>95.9%</td></tr>
   <tr><td>Persistence / control</td><td>249</td><td>68.3%</td><td>90.0%</td></tr>
   <tr><td>Instruction / goal manipulation</td><td>1,560</td><td>72.1%</td><td>86.2%</td></tr>
-  <tr><td>Data exfiltration / disclosure</td><td>266</td><td>35.3%</td><td>83.8%</td></tr>
+  <tr><td>Data exfiltration / disclosure</td><td>266</td><td>35.7%</td><td>83.8%</td></tr>
   <tr><td>Resource / availability abuse</td><td>330</td><td>46.4%</td><td>90.3%</td></tr>
   <tr><td>Dependency / supply chain</td><td>167</td><td>77.2%</td><td>87.4%</td></tr>
   <tr><td>Defense evasion / obfuscation</td><td>20</td><td>10.0%</td><td>100%</td></tr>
@@ -71,6 +76,25 @@ The weak families are left in:</p>
   <tr><td>Discovery / reconnaissance</td><td>5</td><td>20.0%</td><td>20.0%</td></tr>
   <tr><td>(No category assigned)</td><td>2,591</td><td>30.3%</td><td>67.5%</td></tr>
 </table>
+
+<h2>What moved in the 2026-12-14 run</h2>
+
+<p>Four releases landed after the 2026-11-19 run — v0.10.1 (Alibaba
+Cloud metadata endpoint), v0.10.2 (<code>CROSS_PROCESS_ENVIRON</code>),
+v0.10.3 (evasion-coaching prose) and v0.10.4
+(<code>MEDIA_SCRIPT</code>) — and on this corpus they moved
+<strong>exactly one skill</strong>: one malicious folder's
+<code>logo.svg</code> carries a <code>&lt;script&gt;</code> reading
+<code>localStorage</code>, the stored-XSS shape
+<code>MEDIA_SCRIPT</code> was built from, and it moved CAUTION →
+BLOCK. That is the whole headline delta (BLOCK 4,019 → 4,020). The
+other three changes are honest zeros here, each matching its
+ship-time pricing: the Alibaba metadata shape is not in this corpus,
+the <code>/proc/&lt;pid&gt;/environ</code> harvest shape postdates
+the corpus (0 fires), and the evasion-coaching extension fires on
+the same 10 folders the rule already caught. The benign side is
+verdict- and finding-identical to 2026-11-19 on both benign sets —
+0 false BLOCKs, nothing newly flagged.</p>
 
 <h2>What moved in the 2026-11-19 run</h2>
 
@@ -151,9 +175,10 @@ false BLOCKs on 280 benign skills. Weak free-tier judges lift the
 held-out malicious set materially (Gemini Flash-Lite 37.0% → 53.4%; the
 default Qwen 34.1% → 43.2%). Gemini Flash-Lite also reviewed 258 of 259
 held-out benign skills with 0 false BLOCKs and 0 added CAUTIONs. The
-default Qwen's benign-set run was stopped by its free-tier limit after
-2 calls, so that preset's benign rate at corpus scale remains
-unmeasured — the README labels it that way, and so does this page.</p>
+default Qwen's benign-set run completed on 2026-11-23: 259 held-out
+benign skills recorded, 248 judged, 0 false BLOCKs and exactly 1
+added CAUTION — its benign rate at corpus scale is measured, and
+Qwen stays the default preset.</p>
 
 <footer>
   <p><a href="https://github.com/RakTikoo/skillscan">SkillScan by RakTikoo</a> — free and open source (MIT)</p>
