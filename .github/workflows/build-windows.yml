@@ -1,0 +1,51 @@
+name: build-windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.10.4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+          pip install pyinstaller
+
+      - name: Build one-file exe
+        run: |
+          Set-Content -Path winget_launcher.py -Value @'
+          import sys
+          from skillscan.__main__ import main
+          if __name__ == "__main__":
+              sys.exit(main())
+          '@
+          pyinstaller --onefile --name skillscan --collect-data skillscan winget_launcher.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Smoke test - help
+        run: |
+          .\dist\skillscan.exe --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Smoke test - tiny real run
+        run: |
+          .\dist\skillscan.exe samples\good\honest-local
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skillscan-exe
+          path: dist/skillscan.exe
