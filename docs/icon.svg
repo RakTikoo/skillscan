@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<defs>
+<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#2C3E5C"/>
+<stop offset="0.55" stop-color="#22314A"/>
+<stop offset="1" stop-color="#16212F"/>
+</linearGradient>
+<linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/>
+<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<rect x="4" y="4" width="120" height="120" rx="27" fill="url(#tile)"/>
+<rect x="4" y="4" width="120" height="120" rx="27" fill="url(#sheen)"/>
+<rect x="5.5" y="5.5" width="117" height="117" rx="25.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.05"/>
+<g transform="translate(0 2.2)" opacity="0.38">
+<path d="M64 21 L97 33 V61 C97 84 83 99 64 108 C45 99 31 84 31 61 V33 Z" fill="none" stroke="#0A111F" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M46.3 61.3 L59.0 74.0 L83.3 46.5" fill="none" stroke="#0A111F" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path d="M64 21 L97 33 V61 C97 84 83 99 64 108 C45 99 31 84 31 61 V33 Z" fill="none" stroke="#F4F7FA" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M46.3 61.3 L59.0 74.0 L83.3 46.5" fill="none" stroke="#2DD4BF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

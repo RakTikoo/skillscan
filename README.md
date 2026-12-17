@@ -1,5 +1,7 @@
 # SkillScan by RakTikoo — scan an AI agent skill or MCP server before you install it
 
+<p align="center"><img src="docs/icon.png" width="120" alt="SkillScan icon"></p>
+
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/RakTikoo/skillscan)
 
 Scan an AI-agent skill or MCP server before you install it.
