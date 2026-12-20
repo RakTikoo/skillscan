@@ -4,6 +4,46 @@ All notable changes to SkillScan, newest first. Versions follow the
 scanner's own `__version__`; every release below passed the full test
 suites and an adversarial review before it was pushed.
 
+## v0.10.5 — 2026-12-20
+
+- **New rule: MEDIA_PAYLOAD (BLOCK; rule count 78 → 79)** —
+  payload smuggled inside SVG metadata. SafeDep's CryRaster
+  write-up (December 2026) documented a package whose SVG
+  logo carried a ~64 MB AES-encrypted Windows installer as
+  one base64 block inside a `<metadata>` element — no script
+  anywhere, so MEDIA_SCRIPT sees a clean image, and a copy
+  small enough to pass the scanner's per-file size cap
+  scanned completely clean. A dedicated matcher now
+  inspects the `<metadata>` blocks of every `.svg` file:
+  CDATA sections are unwrapped, XML tags stripped and
+  whitespace squashed, and the rule fires when a single
+  base64 run reaches 32,768 characters (~24 KB of binary).
+  An unclosed `<metadata>` tail counts too. Honest metadata
+  is small structured text — Inkscape RDF / Dublin Core
+  credits, an Illustrator XMP packet — and even an XMP
+  packet embedding a base64 preview thumbnail measured a
+  longest run of 12,019 characters, under half the
+  threshold; the attack shape measures ~131,072. Embedded
+  raster artwork is NOT matched: it lives in `<image>`
+  data: URIs, outside `<metadata>`, by design. Corpus
+  evidence: a verdict- and finding-diff over both benign
+  corpora (392 benign-code + 2,235 corpus benign — neither
+  contains any `.svg` file) showed zero changes; of the 12
+  malicious-corpus folders containing `.svg` files (25
+  files), none contains a `<metadata>` element at all, so
+  the rule fires zero times there — the documented shape
+  postdates the corpus. Stated limits: the threshold
+  applies per run and is never summed across blocks, so a
+  payload split into sub-threshold blocks is missed;
+  URL-safe base64 (`-` / `_`) is not matched; payloads in
+  `<desc>`, `<title>` or element attributes are out of
+  scope; `.svgz` (gzip-compressed SVG) is binary and is
+  not inspected; files over the 2 MB per-file cap are
+  SCAN_INCOMPLETE rather than payload-checked. (A hex
+  payload at the same scale DOES fire — hex digits are a
+  subset of the base64 alphabet, so a continuous hex blob
+  is indistinguishable from a base64 run.)
+
 ## v0.10.4 — 2026-12-04
 
 - **New rule: MEDIA_SCRIPT (BLOCK; rule count 77 → 78)** —

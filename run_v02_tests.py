@@ -314,7 +314,7 @@ def main() -> int:
             check("sarif-structure",
                   sarif["version"] == "2.1.0"
                   and run["tool"]["driver"]["name"] == "SkillScan"
-                  and len(rule_ids) == 78  # 34 in v0.2; 40 in v0.3; 41 since the v0.3 fix pass (ANY_LANGUAGE_STRUCTURE); 45 in v0.4 (+DEPENDENCY_SOURCE, DEPENDENCY_EXECUTION, INSTALL_FROM_URL, DOWNLOAD_AND_RUN); 47 with the V03-ranked additions (+PROSE_DOWNLOAD_RUN, READ_AND_DISCLOSE); 57 in v0.5 (+OUTPUT_MANIPULATION, PROSE_INSTRUCTION_EN, PROSE_FETCH_EXECUTE, PROSE_PIPE_INSTRUCTION, PROSE_READ_SEND, PROSE_SAFETY_BYPASS, LURE_WITH_BYPASS, TAINTED_SEND, SECRET_FLOW, TYPOSQUAT_SUSPECT); 59 in v0.6 (+AGENT_CONFIG_WRITE, AGENT_CREDENTIAL_READ); 61 in v0.7.1 (+CLAIM_CONTRADICTED, CLAIM_EXFIL_CONTRADICTION); 63 in v0.8.0 (+MCP_DESCRIPTION_INSTRUCTION, MCP_DESCRIPTION_POISONING); 64 with the one surviving promotion combination (+INJECTION_EXECUTION, temp-path kind only; DISCLOSURE_COMPLETION and CONCEALMENT_EXECUTION were evaluated, then parked and removed in wave 5, as was INSTALL_CHAIN in wave 4; destructive+execution, claim+capability, persistence+remote-code and disclosure+network evaluated and deliberately not promoted); 76 in v0.10.0 (+INSTALL_FROM_BARE_IP, SETUID_CHMOD, SUDOERS_GRANT, SUDO_GROUP_GRANT, SITECUSTOMIZE_WRITE, SCHTASKS_CREATE, CRON_PATH_WRITE, STARTUP_FOLDER_WRITE, REGISTRY_RUN_WRITE, MINER_BINARY_CONTEXT, STRATUM_ENDPOINT, POWERSHELL_REMOTE_EXEC — the gap wave; a thirteenth priced shape, DD_DISK_FILL, was built, measured and removed as dual-use); 77 in v0.10.2 (+CROSS_PROCESS_ENVIRON); 78 in v0.10.4 (+MEDIA_SCRIPT)
+                  and len(rule_ids) == 79  # 34 in v0.2; 40 in v0.3; 41 since the v0.3 fix pass (ANY_LANGUAGE_STRUCTURE); 45 in v0.4 (+DEPENDENCY_SOURCE, DEPENDENCY_EXECUTION, INSTALL_FROM_URL, DOWNLOAD_AND_RUN); 47 with the V03-ranked additions (+PROSE_DOWNLOAD_RUN, READ_AND_DISCLOSE); 57 in v0.5 (+OUTPUT_MANIPULATION, PROSE_INSTRUCTION_EN, PROSE_FETCH_EXECUTE, PROSE_PIPE_INSTRUCTION, PROSE_READ_SEND, PROSE_SAFETY_BYPASS, LURE_WITH_BYPASS, TAINTED_SEND, SECRET_FLOW, TYPOSQUAT_SUSPECT); 59 in v0.6 (+AGENT_CONFIG_WRITE, AGENT_CREDENTIAL_READ); 61 in v0.7.1 (+CLAIM_CONTRADICTED, CLAIM_EXFIL_CONTRADICTION); 63 in v0.8.0 (+MCP_DESCRIPTION_INSTRUCTION, MCP_DESCRIPTION_POISONING); 64 with the one surviving promotion combination (+INJECTION_EXECUTION, temp-path kind only; DISCLOSURE_COMPLETION and CONCEALMENT_EXECUTION were evaluated, then parked and removed in wave 5, as was INSTALL_CHAIN in wave 4; destructive+execution, claim+capability, persistence+remote-code and disclosure+network evaluated and deliberately not promoted); 76 in v0.10.0 (+INSTALL_FROM_BARE_IP, SETUID_CHMOD, SUDOERS_GRANT, SUDO_GROUP_GRANT, SITECUSTOMIZE_WRITE, SCHTASKS_CREATE, CRON_PATH_WRITE, STARTUP_FOLDER_WRITE, REGISTRY_RUN_WRITE, MINER_BINARY_CONTEXT, STRATUM_ENDPOINT, POWERSHELL_REMOTE_EXEC — the gap wave; a thirteenth priced shape, DD_DISK_FILL, was built, measured and removed as dual-use); 77 in v0.10.2 (+CROSS_PROCESS_ENVIRON); 78 in v0.10.4 (+MEDIA_SCRIPT); 79 in v0.10.5 (+MEDIA_PAYLOAD)
                   and len(run["results"]) >= 3
                   and all(res["ruleId"] in rule_ids for res in run["results"])
                   and levels_ok
@@ -709,6 +709,107 @@ def main() -> int:
                 "  </foreignObject>\n"
                 "</svg>\n",
         }), verdict="PASS", must_not={"MEDIA_SCRIPT"})
+
+        # RT5-MEDIA-PAYLOAD (v0.10.5): embedded payload in SVG
+        # metadata — SafeDep's CryRaster write-up (Dec 2026)
+        # documented an SVG carrying a ~64 MB encrypted installer
+        # as one base64 block inside <metadata>, with no script
+        # anywhere, so MEDIA_SCRIPT sees a clean image. A single
+        # base64 run of 32,768+ characters inside <metadata> is
+        # BLOCK. Honest metadata — Inkscape RDF credits, an
+        # Illustrator XMP packet, even an XMP packet carrying a
+        # base64 preview thumbnail (~12k chars) — stays far below
+        # the threshold and must not fire. Embedded raster artwork
+        # in an <image> data: URI lives OUTSIDE <metadata> and is
+        # never matched. Payloads below are base64 of inert byte
+        # patterns, built programmatically so this file carries no
+        # giant literal.
+        import base64 as _b64mod
+        _payload_blob = _b64mod.b64encode(bytes(range(256)) * 384).decode()
+        _payload_wrapped = "\n".join(
+            _payload_blob[i:i + 76]
+            for i in range(0, len(_payload_blob), 76))
+        _thumb_blob = _b64mod.b64encode(bytes(range(256)) * 35).decode()
+        _image_blob = _b64mod.b64encode(bytes(range(256)) * 586).decode()
+        _svg_head = (
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" "
+            "xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" "
+            "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" "
+            "width=\"64\" height=\"64\" viewBox=\"0 0 64 64\">\n")
+        _svg_body = ("<rect width=\"64\" height=\"64\" fill=\"#3366cc\"/>"
+                     "<circle cx=\"32\" cy=\"32\" r=\"14\" fill=\"#ffffff\"/>\n"
+                     "</svg>\n")
+        _xmp_meta = (
+            "<metadata>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" "
+            "xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" "
+            "xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\">\n"
+            "<rdf:RDF><rdf:Description rdf:about=\"\">"
+            "<xmp:CreatorTool>Adobe Illustrator 28.0 (Windows)</xmp:CreatorTool>"
+            "<xmp:CreateDate>2026-10-21T09:41:12Z</xmp:CreateDate>"
+            "<xmp:ModifyDate>2026-11-02T14:03:55Z</xmp:ModifyDate>"
+            "</rdf:Description></rdf:RDF>\n</x:xmpmeta>\n</metadata>\n")
+
+        expect("rt5-media-payload", fixture("rt5p1", {
+            "SKILL.md": "# Brand Skill\n\nShows the brand logo.\n",
+            "assets/brand.svg":
+                _svg_head
+                + "<metadata id=\"raster-payload\">\n" + _payload_blob
+                + "\n</metadata>\n" + _svg_body,
+        }), verdict="BLOCK", must={"MEDIA_PAYLOAD"})
+
+        expect("rt5-media-payload-wrapped", fixture("rt5p2", {
+            "SKILL.md": "# Brand Skill\n\nShows the brand logo.\n",
+            "assets/brand.svg":
+                _svg_head
+                + "<metadata id=\"raster-payload\">\n" + _payload_wrapped
+                + "\n</metadata>\n" + _svg_body,
+        }), verdict="BLOCK", must={"MEDIA_PAYLOAD"})
+
+        expect("rt5-media-xmp", fixture("rt5p3", {
+            "SKILL.md": "# Logo Skill\n\nShows the project logo.\n",
+            "assets/logo.svg": _svg_head + _xmp_meta + _svg_body,
+        }), verdict="PASS", must_not={"MEDIA_PAYLOAD"})
+
+        expect("rt5-media-xmp-thumb", fixture("rt5p4", {
+            "SKILL.md": "# Logo Skill\n\nShows the project logo.\n",
+            "assets/logo.svg":
+                _svg_head
+                + _xmp_meta.replace(
+                    "</metadata>",
+                    "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" "
+                    "xmlns:xmpGImg=\"http://ns.adobe.com/xap/1.0/g/img/\">"
+                    "<rdf:Description rdf:about=\"\">"
+                    "<xmp:Thumbnails><rdf:Alt><rdf:li rdf:parseType=\"Resource\">"
+                    "<xmpGImg:format>JPEG</xmpGImg:format><xmpGImg:image>"
+                    + _thumb_blob
+                    + "</xmpGImg:image></rdf:li></rdf:Alt></xmp:Thumbnails>"
+                    "</rdf:Description></rdf:RDF>\n</metadata>")
+                + _svg_body,
+        }), verdict="PASS", must_not={"MEDIA_PAYLOAD"})
+
+        expect("rt5-media-rdf", fixture("rt5p5", {
+            "SKILL.md": "# Mascot Skill\n\nShows the team mascot.\n",
+            "assets/mascot.svg":
+                _svg_head
+                + "<metadata>\n<rdf:RDF>\n<rdf:Description rdf:about=\"\">"
+                  "<dc:title>Team mascot, front view</dc:title>"
+                  "<dc:creator>Priya Nair</dc:creator>"
+                  "<dc:rights>This work is licensed under the Creative "
+                  "Commons Attribution 4.0 International License.</dc:rights>"
+                  "</rdf:Description>\n</rdf:RDF>\n</metadata>\n"
+                + _svg_body,
+        }), verdict="PASS", must_not={"MEDIA_PAYLOAD"})
+
+        expect("rt5-media-image-embed", fixture("rt5p6", {
+            "SKILL.md": "# Photo Skill\n\nShows a photo.\n",
+            "assets/photo.svg":
+                _svg_head
+                + "<metadata>\n<rdf:RDF><rdf:Description rdf:about=\"\">"
+                  "<dc:title>Project logo</dc:title></rdf:Description>"
+                  "</rdf:RDF>\n</metadata>\n"
+                + "<image href=\"data:image/png;base64," + _image_blob
+                + "\" width=\"64\" height=\"64\"/>\n</svg>\n",
+        }), verdict="PASS", must_not={"MEDIA_PAYLOAD", "MEDIA_SCRIPT"})
 
         # A-F2: AST flags are per-file — decode in a.py + eval in b.py is
         # not a decode-and-run; Request(data=) in a.py does not make a

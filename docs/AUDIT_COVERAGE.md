@@ -251,6 +251,40 @@ above. Stated with the same honesty standard:
   acceptable: no benign corpus folder ships an SVG at all,
   and the quoting file can reword); media other than SVG —
   HTML files, other XML — is not inspected by this rule.
+- **Payload smuggled inside SVG metadata** (MEDIA_PAYLOAD,
+  BLOCK) — SafeDep's CryRaster write-up (December 2026)
+  documented a package whose SVG logo carried a ~64 MB
+  AES-encrypted Windows installer as one base64 block
+  inside a `<metadata>` element, with no script anywhere.
+  **Covered (v0.10.5)** for the metadata-block shape: a
+  dedicated matcher unwraps CDATA, strips XML tags and
+  squashes whitespace inside each `<metadata>` block (an
+  unclosed `<metadata>` tail counts too) and fires on a
+  single base64 run of 32,768+ characters (~24 KB of
+  binary). Threshold evidence: honest metadata is small
+  structured text (Inkscape RDF / Dublin Core, Illustrator
+  XMP); the hardest honest habitat measured — an XMP
+  packet embedding a base64 preview thumbnail — reaches a
+  longest run of 12,019 characters, under half the
+  threshold, while the attack shape measures ~131,072.
+  Embedded raster artwork in `<image>` data: URIs is
+  outside `<metadata>` and never matched. Corpus evidence:
+  a verdict- and finding-diff over both benign corpora
+  (392 benign-code + 2,235 corpus benign — neither
+  contains any `.svg` file) showed zero changes; of the 12
+  malicious-corpus folders containing `.svg` files (25
+  files), none contains a `<metadata>` element, so the
+  rule fires zero times there — the documented shape
+  postdates the corpus. Stated limits: the threshold
+  applies per run and is never summed across blocks, so a
+  payload split into sub-threshold blocks is missed;
+  URL-safe base64 (`-` / `_`) is not matched; payloads in
+  `<desc>`, `<title>` or element attributes are out of
+  scope; `.svgz` is binary and is not inspected; files
+  over the 2 MB per-file cap are SCAN_INCOMPLETE rather
+  than payload-checked. (A hex payload at the same scale
+  DOES fire — hex digits are a subset of the base64
+  alphabet.)
 - **Error / environment leakage into tool results** (ERROR_INFO_LEAK,
   CAUTION) — MCP tool code returning raw exception text, stack traces,
   or environment dumps as tool results (the shape behind CVE-2026-119613,

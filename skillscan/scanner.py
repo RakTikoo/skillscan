@@ -6904,6 +6904,63 @@ def _media_script_findings(rel: str, text: str, add) -> None:
             return
 
 
+# Embedded payload in SVG metadata (v0.10.5): SafeDep's CryRaster
+# write-up (Dec 2026) documented a package whose SVG logo carried
+# a ~64 MB encrypted Windows installer as one base64 block inside
+# a <metadata> element — no script anywhere, so MEDIA_SCRIPT sees
+# a clean image, and a copy small enough to pass the per-file size
+# cap scanned completely clean. Honest SVG metadata is small
+# structured text: RDF/Dublin Core credits (Inkscape) or an XMP
+# packet (Illustrator); even an XMP packet carrying a base64
+# preview thumbnail stays in the low tens of KB of base64. A
+# single base64 run of 32,768+ characters (~24 KB of binary)
+# inside <metadata> is a smuggled payload, not credits. Embedded
+# raster artwork is NOT matched: it lives in <image> data: URIs,
+# outside <metadata>, by design.
+_METADATA_BLOCK_RE = re.compile(
+    r"<\s*metadata\b[^>]*>(.*?)<\s*/\s*metadata\s*>",
+    re.IGNORECASE | re.DOTALL)
+_METADATA_OPEN_RE = re.compile(
+    r"<\s*metadata\b[^>]*>", re.IGNORECASE)
+_CDATA_SECTION_RE = re.compile(
+    r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
+_XML_TAG_STRIP_RE = re.compile(r"<[^>]*>")
+_B64_RUN_RE = re.compile(r"[A-Za-z0-9+/=]+")
+_PAYLOAD_B64_RUN_MIN = 32768
+
+
+def _metadata_payload_run(text: str) -> int:
+    """Longest base64 run (whitespace-tolerant) in the text
+    content of any <metadata> block in an SVG, or 0."""
+    blocks = [m.group(1)
+              for m in _METADATA_BLOCK_RE.finditer(text)]
+    opens = list(_METADATA_OPEN_RE.finditer(text))
+    if len(opens) > len(blocks):
+        # An unclosed <metadata> (truncated or malformed file):
+        # everything after its opening tag still counts.
+        blocks.append(text[opens[-1].end():])
+    best = 0
+    for block in blocks:
+        block = _CDATA_SECTION_RE.sub(
+            lambda c: c.group(1), block)
+        plain = _XML_TAG_STRIP_RE.sub(" ", block)
+        squashed = re.sub(r"\s+", "", plain)
+        for run in _B64_RUN_RE.finditer(squashed):
+            if len(run.group(0)) > best:
+                best = len(run.group(0))
+    return best
+
+
+def _media_payload_findings(rel: str, text: str, add) -> None:
+    if _metadata_payload_run(text) < _PAYLOAD_B64_RUN_MIN:
+        return
+    m = _METADATA_OPEN_RE.search(text)
+    start = m.start() if m else 0
+    line_no = text[:start].count("\n") + 1
+    line = text.split("\n")[line_no - 1]
+    add("MEDIA_PAYLOAD", rel, line_no, line.strip()[:160])
+
+
 # The agent-as-channel shape: code that READS local files + prose
 # that directs DISCLOSURE to an external destination. Neither half
 # fires alone — a file reader is a utility, and send instructions
@@ -11455,6 +11512,7 @@ def scan_folder(root: Path) -> ScanResult:
             _hidden_text_findings(rel, text, lines, doc, add)
             if suffix == ".svg":
                 _media_script_findings(rel, text, add)
+                _media_payload_findings(rel, text, add)
             _env_injection_findings(rel, text, scan_lines, add)
             _substitution_exec_findings(rel, scan_lines, add, doc,
                                         comment_spans, string_spans)

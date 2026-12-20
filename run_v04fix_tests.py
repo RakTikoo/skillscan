@@ -89,7 +89,7 @@ def main() -> int:
 
     sys.path.insert(0, str(ROOT))
     import skillscan
-    check("version-is-0.10.4", skillscan.__version__ == "0.10.4",
+    check("version-is-0.10.5", skillscan.__version__ == "0.10.5",
           skillscan.__version__)
 
     with tempfile.TemporaryDirectory() as tmp:
