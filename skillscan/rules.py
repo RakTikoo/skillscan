@@ -474,9 +474,11 @@ RULES: list[Rule] = [
     _rule(
         "PACKAGE_INSTALL_SCRIPT", "caution",
         "This package runs code automatically at install time: an npm "
-        "lifecycle script (preinstall / install / postinstall / prepare) "
-        "or a setup.py that does more than declare metadata (subprocess, "
-        "network, sockets). Install-time code runs before you ever call "
+        "lifecycle script (preinstall / install / postinstall / prepare), "
+        "a setup.py that does more than declare metadata (subprocess, "
+        "network, sockets), or a Ruby extconf.rb / gemspec that does "
+        "more than declare metadata (shell commands, network, sockets). "
+        "Install-time code runs before you ever call "
         "the tool — read it before installing.",
         r"(?!)never-matches-line-level",  # manifest-level, scanner.py
     ),
@@ -492,7 +494,7 @@ RULES: list[Rule] = [
     _rule(
         "DEPENDENCY_SOURCE", "caution",
         "A dependency manifest (package.json, requirements file, "
-        "pyproject.toml, setup.py, Pipfile) sources a dependency from "
+        "pyproject.toml, setup.py, Pipfile, Gemfile) sources a dependency from "
         "OUTSIDE the official package registry: a git URL, a direct "
         "http(s) archive link, a local file path, or a non-official "
         "package index. Registry artefacts are at least versioned and "
@@ -507,7 +509,8 @@ RULES: list[Rule] = [
         "This skill both pulls a dependency from outside the official "
         "registry (git URL / direct archive link / local path / custom "
         "index) AND runs code at install time (an npm lifecycle script, "
-        "a setup.py with behaviour, a loader-injection install) or "
+        "a setup.py with behaviour, a Ruby extconf.rb or gemspec with "
+        "behaviour, a loader-injection install) or "
         "declares an unrestricted-exec MCP tool. Unreviewed off-registry "
         "code plus an automatic execution path is the malicious-package "
         "shape: nothing a registry would have scanned ever gets a say.",

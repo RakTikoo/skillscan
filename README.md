@@ -84,11 +84,11 @@ uv tool install git+https://github.com/RakTikoo/skillscan
 From the release wheel (no git needed):
 
 ```bash
-pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.6/skillscan-0.10.6-py3-none-any.whl
+pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.7/skillscan-0.10.7-py3-none-any.whl
 ```
 
 Checksums for the release files are in the `SHA256SUMS` file attached to
-the v0.10.6 release.
+the v0.10.7 release.
 
 With Homebrew (macOS/Linux):
 
@@ -549,7 +549,7 @@ See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) for the full guide:
   `verdict` / `exit-code` outputs) runs SkillScan in CI:
 
   ```yaml
-  - uses: RakTikoo/skillscan@v0.10.6
+  - uses: RakTikoo/skillscan@v0.10.7
     with:
       path: ./skills/my-skill        # folder to scan
       fail-on-block: "true"          # default: BLOCK fails the job
@@ -619,9 +619,9 @@ triage metadata only and never affects the verdict.
 | BROWSER_CREDENTIAL_STORE | caution | Touches browser/wallet credential storage (`Login Data`, `logins.json`, `key4.db`, `Local State`, browser profile dirs, wallet extension storage); counts as credential material for EXFIL_COMBINATION |
 | REVERSE_SHELL | block | A raw socket wired to a shell (`dup2` of the socket fd, `pty.spawn`, `/dev/tcp`, or spawning `/bin/sh` alongside a socket) |
 | ERROR_INFO_LEAK | caution | Returns raw exception text, a stack trace, or an environment dump as a tool result, or sends it to a remote endpoint — Python and JavaScript/TypeScript catch-block forms (logging the error and returning a plain message is not flagged) |
-| PACKAGE_INSTALL_SCRIPT | caution | Package runs code at install time: an npm lifecycle script (`preinstall`/`install`/`postinstall`/`prepare`) or a `setup.py` that reaches for subprocess/network/sockets |
+| PACKAGE_INSTALL_SCRIPT | caution | Package runs code at install time: an npm lifecycle script (`preinstall`/`install`/`postinstall`/`prepare`), a `setup.py` that reaches for subprocess/network/sockets, or a Ruby `extconf.rb` / gemspec that reaches for shell commands/network/sockets |
 | PACKAGE_INSTALL_SCRIPT_EXEC | block | An install-time script downloads or executes outside code (curl/wget, pipe-to-shell, encoded payload, remote fetch) |
-| DEPENDENCY_SOURCE | caution | A dependency manifest (`package.json` — including `package.template.json` templates — requirements file, `pyproject.toml`, `setup.py`, `Pipfile`) sources a dependency from outside the official registry: a git URL, a direct archive link, a local file path, or a non-official index |
+| DEPENDENCY_SOURCE | caution | A dependency manifest (`package.json` — including `package.template.json` templates — requirements file, `pyproject.toml`, `setup.py`, `Pipfile`, `Gemfile`) sources a dependency from outside the official registry: a git URL, a direct archive link, a local file path, or a non-official index |
 | DEPENDENCY_EXECUTION | block | The skill both sources a dependency off-registry **and** runs code at install time (or declares an unrestricted-exec MCP tool) |
 | DOWNLOAD_AND_RUN | block | A JS/TS file both fetches remote content **and** dynamically loads code (`require()` of a computed path, or `eval`) — the JS download-and-run dropper shape |
 | PROSE_DOWNLOAD_RUN | caution | The instructions walk through a download-and-run chain by hand: fetch an archive or binary from an external source, then run/launch/install what arrived — the dropper pattern split across prose steps |
@@ -1045,8 +1045,21 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 RakTikoo.
 
 ## Status
 
-Current release: **v0.10.6** (2026-12-20). It adds
-QUARANTINE_STRIP and QUARANTINE_STRIP_CHAIN, checks for
+Current release: **v0.10.7** (2026-12-20). It extends
+the install-time checks to Ruby gems: an `extconf.rb`
+(the build script that runs when a native-extension gem
+is installed) or a gemspec that shells out or reaches
+the network is now judged like an npm lifecycle script
+or a behavioural `setup.py` — PACKAGE_INSTALL_SCRIPT
+(caution), blocking when it fetches or downloads code
+at install time; a `Gemfile` that sources a gem from a
+git URL or local path is now a DEPENDENCY_SOURCE, and
+prose telling the user to `gem install` a local `.gem`
+file is now an INSTALL_FROM_URL. No new rules — the
+existing rules learned the Ruby surfaces. A clean
+mkmf-only `extconf.rb` and the standard
+`` `git ls-files` `` gemspec file list stay silent — on top of
+v0.10.6's QUARANTINE_STRIP and QUARANTINE_STRIP_CHAIN, checks for
 removing a downloaded file's macOS quarantine attribute
 (`xattr -c` / `xattr -d com.apple.quarantine`, or
 `spctl --master-disable`) so Gatekeeper never checks it —

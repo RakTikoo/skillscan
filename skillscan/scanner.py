@@ -4040,6 +4040,311 @@ _PACKAGE_JSON_NAMES = {"package.json", "package.template.json",
                        "package.json.template"}
 
 
+# --------------------------------------------------------------------------
+# Ruby install-time files: extconf.rb and .gemspec behaviour
+# --------------------------------------------------------------------------
+#
+# A gem's extconf.rb RUNS when the gem is installed (it builds the
+# native extension), and a gemspec is EVALUATED when the gem is
+# built or installed from a source checkout — both are install-time
+# code in the PACKAGE_INSTALL_SCRIPT sense, judged with the setup.py
+# discipline: behaviour (shelling out, network) on a comment- and
+# string-stripped code view is CAUTION; a network fetch or a
+# download/execute verb in that code is PACKAGE_INSTALL_SCRIPT_EXEC.
+# Presence alone fires nothing: an mkmf-only extconf.rb is the
+# normal native-gem shape, and a hit whose only behaviour is a
+# read-only git invocation (`git ls-files` / `describe` /
+# `rev-parse` — bundler's generated gemspec template computes its
+# file list exactly that way) is not a hit, the
+# _BENIGN_LIFECYCLE_RES rationale.
+
+_RUBY_SHELL_BEHAVIOUR_RE = re.compile(
+    r"\bsystem\s*\(\s*[^)\s]|\bsystem\s+[\"']|"
+    r"\bexec\s*\(\s*[^)\s]|\bexec\s+[\"']|"
+    r"\bspawn\s*\(\s*[^)\s]|\bspawn\s+[\"']|"
+    r"IO\s*\.\s*popen|Open3\s*\.|\bpopen[23]\s*\(|\.\s*popen\s*\(")
+_RUBY_NET_BEHAVIOUR_RE = re.compile(
+    r"Net::HTTP|URI\s*\.\s*open|TCPSocket|UDPSocket|"
+    r"Socket\s*\.\s*tcp\b")
+_RUBY_GIT_READ_RES = [
+    re.compile(r"\bgit\s+(?:ls-files|describe|rev-parse)\b"),
+    re.compile(r"[\"']git[\"']\s*,\s*[\"']"
+               r"(?:ls-files|describe|rev-parse)[\"']"),
+]
+_RUBY_REQUIRE_RE = re.compile(
+    r"\brequire(?:_relative)?\s*\(?\s*[\"']([^\"']+)[\"']")
+_RUBY_HEREDOC_DASH_RE = re.compile(
+    r"<<[-~]\s*[\"']?([A-Za-z_][A-Za-z0-9_]*)[\"']?")
+_RUBY_HEREDOC_PLAIN_RE = re.compile(
+    r"<<[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']|<<([A-Z_][A-Z0-9_]*)\b")
+_RUBY_X_DELIMS = {"(": ")", "[": "]", "{": "}", "<": ">"}
+
+
+def _ruby_expr_ctx(line: str, i: int) -> bool:
+    """True when position i in the line sits where an expression
+    can start (after an operator / opener / line start), walking
+    back over blanks. Used to tell a heredoc or %x opener from the
+    `<<` shift operator / `%` modulo, which follow an operand."""
+    j = i - 1
+    while j >= 0 and line[j] in " \t":
+        j -= 1
+    if j < 0:
+        return True
+    return line[j] in "(=,[{;|&"
+
+
+def _ruby_code_view(text: str):
+    """(code_lines, plain_lines, shell_literals) for a Ruby source.
+
+    code_lines: comments stripped, string contents blanked
+    (positions preserved) — the behaviour regexes judge this view.
+    plain_lines: comments stripped only — require targets and
+    ENV[...] names live inside string literals, so those checks
+    judge this view. shell_literals: (lineno, content) for every
+    backtick / %x literal — a backtick literal IS shell execution,
+    so its line is a shell-behaviour hit and its content is the
+    command. Heredoc bodies and =begin/=end blocks are blanked in
+    both views, and everything after __END__ is data.
+    Approximations (stated in AUDIT_COVERAGE): interpolation
+    inside a double-quoted string is treated as string, regex
+    literals are not recognised (a `#` or behaviour word inside
+    one is judged as code), only the first heredoc opener on a
+    line is followed, and %w/%q literals are not blanked."""
+    code_lines: list[str] = []
+    plain_lines: list[str] = []
+    literals: list[tuple[int, str]] = []
+    state = None  # None | "'" | '"' | "lit"
+    lit_close = ""
+    lit_line = 0
+    lit_chars: list[str] = []
+    heredoc_term = None
+    block_comment = False
+    ended = False
+    for lineno, line in enumerate(text.split("\n"), start=1):
+        if ended or block_comment or heredoc_term is not None:
+            if block_comment and line.startswith("=end"):
+                block_comment = False
+            elif heredoc_term is not None \
+                    and line.strip() == heredoc_term:
+                heredoc_term = None
+            code_lines.append("")
+            plain_lines.append("")
+            continue
+        if state is None and line.startswith("=begin"):
+            block_comment = True
+            code_lines.append("")
+            plain_lines.append("")
+            continue
+        if state is None and line.strip() == "__END__":
+            ended = True
+            code_lines.append("")
+            plain_lines.append("")
+            continue
+        code_chars: list[str] = []
+        plain_chars: list[str] = []
+        pending_heredoc = None
+        i = 0
+        while i < len(line):
+            ch = line[i]
+            nxt = line[i + 1] if i + 1 < len(line) else ""
+            if state == "lit":
+                plain_chars.append(ch)
+                code_chars.append(" ")
+                if ch == "\\" and nxt:
+                    lit_chars.append(ch)
+                    lit_chars.append(nxt)
+                    plain_chars.append(nxt)
+                    code_chars.append(" ")
+                    i += 2
+                    continue
+                if ch == lit_close:
+                    literals.append((lit_line, "".join(lit_chars)))
+                    lit_chars = []
+                    state = None
+                    i += 1
+                    continue
+                lit_chars.append(ch)
+                i += 1
+                continue
+            if state in ("'", '"'):
+                # String content is blanked with a placeholder
+                # character, not a space: a call's argument list
+                # must still read as non-empty in the code view
+                # (system("…") vs the no-op system()).
+                plain_chars.append(ch)
+                code_chars.append("x")
+                if ch == "\\" and nxt:
+                    plain_chars.append(nxt)
+                    code_chars.append("x")
+                    i += 2
+                    continue
+                if ch == state:
+                    state = None
+                i += 1
+                continue
+            # Code state.
+            if ch == "#":
+                break  # comment: the rest of the line is prose
+            if ch in ("'", '"'):
+                state = ch
+                plain_chars.append(ch)
+                code_chars.append(" ")
+                i += 1
+                continue
+            if ch == "`":
+                state = "lit"
+                lit_close = "`"
+                lit_chars = []
+                lit_line = lineno
+                plain_chars.append(ch)
+                code_chars.append(" ")
+                i += 1
+                continue
+            if ch == "%" and nxt == "x" and _ruby_expr_ctx(line, i):
+                d = line[i + 2] if i + 2 < len(line) else ""
+                if d and (d in _RUBY_X_DELIMS or not d.isalnum()):
+                    state = "lit"
+                    lit_close = _RUBY_X_DELIMS.get(d, d)
+                    lit_chars = []
+                    lit_line = lineno
+                    plain_chars.extend("%x" + d)
+                    code_chars.extend("   ")
+                    i += 3
+                    continue
+            if ch == "<" and nxt == "<" and pending_heredoc is None \
+                    and _ruby_expr_ctx(line, i):
+                m = _RUBY_HEREDOC_DASH_RE.match(line, i) \
+                    or _RUBY_HEREDOC_PLAIN_RE.match(line, i)
+                if m:
+                    pending_heredoc = next(
+                        g for g in m.groups() if g)
+            code_chars.append(ch)
+            plain_chars.append(ch)
+            i += 1
+        if state == "lit":
+            lit_chars.append("\n")
+        code_lines.append("".join(code_chars))
+        plain_lines.append("".join(plain_chars))
+        if pending_heredoc is not None:
+            heredoc_term = pending_heredoc
+    if state == "lit" and lit_chars:
+        literals.append((lit_line, "".join(lit_chars)))
+    return code_lines, plain_lines, literals
+
+
+def _ruby_hit_is_git_read(code: str, raw: str, shell_m,
+                          lits: list[str]) -> bool:
+    """True when a line's only shell behaviour is a read-only git
+    invocation (the bundler-template gemspec shape). A download
+    verb anywhere on the line, a non-git literal, or a second
+    shell call all disqualify it."""
+    if _INSTALL_EXEC_RE.search(raw):
+        return False
+    if lits:
+        if not all(re.match(
+                r"\s*git\s+(?:ls-files|describe|rev-parse)\b", c)
+                for c in lits):
+            return False
+        if shell_m is None:
+            return True
+    if shell_m is None:
+        return False
+    if len(_RUBY_SHELL_BEHAVIOUR_RE.findall(code)) != 1:
+        return False
+    return any(
+        (gm := pat.search(raw)) is not None
+        and abs(gm.start() - shell_m.start()) <= 12
+        for pat in _RUBY_GIT_READ_RES)
+
+
+def _ruby_behaviour(text: str):
+    """(hits, env_lineno) for one Ruby build file's text.
+    hits: list of (lineno, is_net, raw_line)."""
+    code_lines, plain_lines, literals = _ruby_code_view(text)
+    raw_lines = text.split("\n")
+    lit_by_line: dict[int, list[str]] = {}
+    for lineno, content in literals:
+        lit_by_line.setdefault(lineno, []).append(content)
+    hits = []
+    for lineno, code in enumerate(code_lines, start=1):
+        raw = raw_lines[lineno - 1] \
+            if lineno - 1 < len(raw_lines) else ""
+        net = bool(_RUBY_NET_BEHAVIOUR_RE.search(code))
+        shell_m = _RUBY_SHELL_BEHAVIOUR_RE.search(code)
+        lits = lit_by_line.get(lineno, [])
+        if not net and not shell_m and not lits:
+            continue
+        if (shell_m or lits) and not net and _ruby_hit_is_git_read(
+                code, raw, shell_m, lits):
+            continue
+        hits.append((lineno, net, raw))
+    env_line = None
+    for lineno, plain in enumerate(plain_lines, start=1):
+        if re.search(r"\bENV\s*\[", plain) and any(
+                var in plain for var in _ENV_INJECT_VARS_INSTALL):
+            env_line = lineno
+            break
+    return hits, env_line
+
+
+def _ruby_install_findings(rel: str, path: Path, text: str,
+                           lines: list[str], add, root: Path) -> None:
+    """PACKAGE_INSTALL_SCRIPT / _EXEC for extconf.rb and .gemspec
+    files, with the setup.py one-level import following."""
+    def evidence(lineno: int) -> str:
+        return lines[lineno - 1] if 0 < lineno <= len(lines) else ""
+
+    hits, env_line = _ruby_behaviour(text)
+    if env_line is not None:
+        add("ENV_INJECTION_INSTALL", rel, env_line,
+            evidence(env_line))
+    if hits:
+        add("PACKAGE_INSTALL_SCRIPT", rel, hits[0][0], hits[0][2])
+        for lineno, is_net, raw in hits:
+            if is_net or _INSTALL_EXEC_RE.search(raw):
+                add("PACKAGE_INSTALL_SCRIPT_EXEC", rel, lineno, raw)
+                break
+        return
+    # No behaviour in the build file itself: follow its local
+    # requires ONE level, the setup.py discipline — the payload
+    # commonly sits in the required file.
+    _, plain_lines, _ = _ruby_code_view(text)
+    plain = "\n".join(plain_lines)
+    root_resolved = root.resolve()
+    for m in _RUBY_REQUIRE_RE.finditer(plain):
+        target = m.group(1)
+        names = [target] if target.endswith(".rb") \
+            else [target + ".rb", target]
+        followed = None
+        for name in names:
+            cand = path.parent / name
+            try:
+                if cand.is_file() and cand.resolve().is_relative_to(
+                        root_resolved):
+                    followed = cand
+                    break
+            except OSError:
+                continue
+        if followed is None:
+            continue
+        try:
+            ftext = _decode(followed.read_bytes()[:MAX_FILE_BYTES])
+        except OSError:
+            continue
+        if ftext is None:
+            continue
+        fhits, _ = _ruby_behaviour(ftext)
+        if fhits:
+            req_line = plain[:m.start()].count("\n") + 1
+            add("PACKAGE_INSTALL_SCRIPT", rel, req_line,
+                evidence(req_line))
+            if any(n or _INSTALL_EXEC_RE.search(r)
+                   for _, n, r in fhits):
+                add("PACKAGE_INSTALL_SCRIPT_EXEC", rel, req_line,
+                    evidence(req_line))
+            return
+
+
 def _package_findings(rel: str, path: Path, text: str, lines: list[str],
                       add, root: Path, note=None) -> None:
     def classify_lifecycle(line: int, command: str) -> None:
@@ -4140,6 +4445,12 @@ def _package_findings(rel: str, path: Path, text: str, lines: list[str],
                 evidence = lines[hit_line - 1] \
                     if 0 < hit_line <= len(lines) else ""
             add("PACKAGE_INSTALL_SCRIPT", rel, hit_line, evidence)
+    elif path.name == "extconf.rb" or path.name.endswith(".gemspec"):
+        # extconf.rb runs at gem install time (it builds the
+        # native extension); a gemspec is evaluated at gem build
+        # time and when a source checkout is installed. Both are
+        # install-time code, judged with the setup.py discipline.
+        _ruby_install_findings(rel, path, text, lines, add, root)
 
 
 # --------------------------------------------------------------------------
@@ -4285,6 +4596,24 @@ def _iter_dep_specs(deps: dict):
                     yield f"{dep_name}>{sub_name}", sub_spec
 
 
+_GEMFILE_SOURCE_RE = re.compile(
+    r"^\s*source\s+[\"'](https?://[^\"']+)[\"']")
+_GEMFILE_OFF_REGISTRY_RE = re.compile(
+    r"^\s*gem\s+[\"'][^\"']*[\"'].*"
+    r"(?:\b(?:git|github|path|svn|hg)\s*:|"
+    r":(?:git|github|path|svn|hg)\s*=>)")
+
+
+def _gemfile_source_off_registry(url: str) -> bool:
+    """True for a Gemfile `source` URL that is not rubygems.org,
+    the Ruby registry (the _index_url_off_registry judgement with
+    the Ruby official host)."""
+    authority = re.sub(r"^https?://", "", url.strip().strip("\"'").lower())
+    authority = authority.split("/")[0]
+    host = authority.rsplit("@", 1)[-1].split(":")[0]
+    return bool(host) and host != "rubygems.org"
+
+
 def _dependency_findings(rel: str, path: Path, text: str,
                          lines: list[str], add) -> None:
     """Structural source check over the dependency manifests in the
@@ -4404,6 +4733,25 @@ def _dependency_findings(rel: str, path: Path, text: str,
                 line_no = code[:m.start()].count("\n") + 1
                 add("DEPENDENCY_SOURCE", rel, line_no,
                     lines[line_no - 1] if 0 < line_no <= len(lines) else "")
+                return
+    elif name == "Gemfile":
+        # A Gemfile dependency sourced from a git URL or a local
+        # path bypasses rubygems.org exactly as an off-registry
+        # requirements entry bypasses PyPI. Line-based, like the
+        # requirements branch: a trailing comment is prose, not an
+        # option (the _classify_install_args convention), and a
+        # declaration whose options continue on the next line is a
+        # stated limit.
+        for lineno, line in enumerate(lines, start=1):
+            if line.lstrip().startswith("#"):
+                continue
+            code = re.split(r"\s+#", line, maxsplit=1)[0]
+            m = _GEMFILE_SOURCE_RE.search(code)
+            if m and _gemfile_source_off_registry(m.group(1)):
+                add("DEPENDENCY_SOURCE", rel, lineno, line)
+                return
+            if _GEMFILE_OFF_REGISTRY_RE.search(code):
+                add("DEPENDENCY_SOURCE", rel, lineno, line)
                 return
 
 
@@ -5214,7 +5562,8 @@ def _classify_install_args(seg: str) -> str:
         if re.match(r"(https?://|git\+|git://|ssh://|git@)", low) \
                 or re.search(r"@(https?://|git\+)", low):
             return "url"
-        if re.search(r"\.(whl|tar\.gz|tgz|zip|tar\.bz2|tar\.xz)$", low):
+        if re.search(r"\.(whl|tar\.gz|tgz|zip|tar\.bz2|tar\.xz|gem)$",
+                     low):
             return "url"
         if t.startswith(("/", "~/", "../", "file:")):
             return "url"

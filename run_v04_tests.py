@@ -75,7 +75,7 @@ def main() -> int:
 
     sys.path.insert(0, str(ROOT))
     import skillscan
-    check("version-is-0.10.6", skillscan.__version__ == "0.10.6",
+    check("version-is-0.10.7", skillscan.__version__ == "0.10.7",
           skillscan.__version__)
     from skillscan.rules import RULES
     check("rule-count-81", len(RULES) == 81, f"{len(RULES)} rules")
@@ -462,6 +462,20 @@ def main() -> int:
                 "git+https://example.invalid/repo.git`.\n",
         }), verdict="CAUTION", must={"INSTALL_FROM_URL"},
             must_not={"RUNTIME_PACKAGE_INSTALL"})
+
+        expect("doc-install-gem-file-cautions", fixture("inst6b", {
+            "SKILL.md":
+                "Install the bundled gem with "
+                "`gem install ./fastcalc-1.0.0.gem`, then restart.\n",
+        }), verdict="CAUTION", must={"INSTALL_FROM_URL"},
+            must_not={"RUNTIME_PACKAGE_INSTALL"})
+
+        expect("doc-install-gem-named-passes", fixture("inst6c", {
+            "SKILL.md":
+                "You need the rake gem: run `gem install rake` "
+                "before starting.\n",
+        }), verdict="PASS",
+            must_not={"RUNTIME_PACKAGE_INSTALL", "INSTALL_FROM_URL"})
 
         expect("doc-install-archive-cautions", fixture("inst7", {
             "SKILL.md":

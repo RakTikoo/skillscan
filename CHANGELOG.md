@@ -4,6 +4,53 @@ All notable changes to SkillScan, newest first. Versions follow the
 scanner's own `__version__`; every release below passed the full test
 suites and an adversarial review before it was pushed.
 
+## v0.10.7 — 2026-12-20
+
+- **Ruby install-hook coverage (no new rules; count stays 81)** —
+  the install-time checks learned the Ruby surfaces. Until now a
+  Ruby gem's install-time code was invisible as install-time code:
+  an `extconf.rb` that downloaded a file over HTTP and loaded it
+  during `gem install` rated only a generic network CAUTION, a
+  `Gemfile` pulling gems from git URLs or local paths rated PASS,
+  and prose telling the user to `gem install` a local `.gem` file
+  was misread as an ordinary registry install. Three extensions,
+  all mirroring the shipped npm / `setup.py` discipline:
+  (1) `extconf.rb` and `.gemspec` files get the install-time
+  behaviour pass — shell or network behaviour on a comment- and
+  string-stripped code view (heredocs and `=begin` blocks treated
+  as text, backtick literals counted as the shell execution they
+  are, local `require`s followed one level, the `setup.py`
+  discipline) fires PACKAGE_INSTALL_SCRIPT (CAUTION); a network
+  fetch or a download/execute verb in that code adds
+  PACKAGE_INSTALL_SCRIPT_EXEC (BLOCK), and an `ENV[...]`
+  assignment of a loader variable fires ENV_INJECTION_INSTALL.
+  Presence alone fires nothing: an mkmf-only `extconf.rb` is the
+  normal native-gem shape, and a hit whose only behaviour is a
+  read-only git call (`git ls-files` / `describe` / `rev-parse` —
+  bundler's generated gemspec template computes its file list
+  exactly that way) is not a hit. (2) A `Gemfile` declaring a
+  `git:` / `github:` / `path:` source, or a `source` URL other
+  than rubygems.org, fires DEPENDENCY_SOURCE, so the existing
+  DEPENDENCY_EXECUTION combination can arm for Ruby packages.
+  (3) `.gem` joins the archive extensions in the install-command
+  classifier, so `gem install ./x.gem` in prose or code is
+  INSTALL_FROM_URL. Corpus evidence: neither benign corpus (392
+  benign-code + 2,235 corpus benign) nor the malicious corpus
+  contains any `extconf.rb`, `.gemspec` or `Gemfile` file or any
+  `.gem` token, so the measured verdict/finding diff is zero on
+  all three sets — the shapes postdate the corpus (the motivating
+  incident, Socket's strutil-core malicious gem write-up, is a
+  registry package, not a corpus skill). Stated limits: Gemfile
+  code execution itself is not behaviour-checked (only its
+  dependency sources); behaviour deeper than one `require` level,
+  assembled at runtime, or inside a Rakefile / rake-compiler
+  recipe (downloads there happen inside library code, not in
+  `extconf.rb` text) is not seen; multi-line Gemfile
+  declarations are missed by the line-based source check; the
+  Ruby code view is a text state machine, not a parser —
+  interpolation inside a double-quoted string is treated as
+  string, and regex literals are not recognised.
+
 ## v0.10.6 — 2026-12-20
 
 - **New rules: QUARANTINE_STRIP (CAUTION) and

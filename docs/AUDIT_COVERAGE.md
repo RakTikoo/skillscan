@@ -327,6 +327,61 @@ above. Stated with the same honesty standard:
   a download/strip chain split across two files are all
   missed (the combination is same-file by design, the
   LURE_WITH_BYPASS discipline).
+- **Ruby install-time code** (PACKAGE_INSTALL_SCRIPT /
+  PACKAGE_INSTALL_SCRIPT_EXEC / DEPENDENCY_SOURCE, extended
+  v0.10.7) — Ruby gems run code at install time: `extconf.rb`
+  executes when a native-extension gem is installed, and a
+  gemspec is evaluated when the gem is built or installed
+  from a source checkout (the shape behind Socket's
+  strutil-core malicious-gem write-up, November 2026, whose
+  payload rode the gem's install hooks). Until v0.10.7 none
+  of this was framed as install-time code: an `extconf.rb`
+  that downloaded a file over HTTP and loaded it rated only
+  a generic NETWORK_ACCESS caution, a `Gemfile` sourcing
+  gems from git URLs or local paths rated PASS, and prose
+  `gem install ./x.gem` was misread as a registry install.
+  **Covered (v0.10.7)**: `extconf.rb` / `.gemspec` files get
+  the `setup.py` behaviour discipline on a comment- and
+  string-stripped Ruby code view (heredoc bodies and
+  `=begin`/`=end` blocks blanked, `__END__` tail ignored,
+  backtick and `%x` literals counted as the shell execution
+  they are, local `require`s followed one level) — shell or
+  network behaviour is PACKAGE_INSTALL_SCRIPT (CAUTION); a
+  network fetch or a download/execute verb in that code
+  adds PACKAGE_INSTALL_SCRIPT_EXEC (BLOCK); an `ENV[...]`
+  loader-variable assignment fires ENV_INJECTION_INSTALL.
+  Presence alone fires nothing: an mkmf-only `extconf.rb`
+  rates PASS, and a hit whose only behaviour is a read-only
+  git call (`git ls-files` / `describe` / `rev-parse`,
+  including the `IO.popen(['git', …])` array form) is not a
+  hit — bundler's generated gemspec template computes its
+  file list exactly that way. A `Gemfile` declaring a
+  `git:` / `github:` / `path:` source or a non-rubygems.org
+  `source` URL is DEPENDENCY_SOURCE, so DEPENDENCY_EXECUTION
+  can arm for Ruby packages; and `.gem` joined the
+  install-command classifier's archive extensions, so
+  `gem install` of a local `.gem` file is INSTALL_FROM_URL.
+  Corpus evidence: neither benign corpus (392 benign-code +
+  2,235 corpus benign) nor the malicious corpus contains
+  any `extconf.rb`, `.gemspec` or `Gemfile` file or any
+  `.gem` token at all, and the verdict- and finding-diff
+  over both benign corpora showed zero changes — the zero
+  is structural as well as measured, and the shape is
+  proven by fixtures instead (`run_v02_tests.py` rt6 set).
+  Stated limits: Gemfile code execution itself (a Gemfile
+  is evaluated by Bundler) is not behaviour-checked — only
+  its dependency sources are; the modern `gems.rb` manifest
+  name is not recognised; behaviour deeper than one
+  `require` level, assembled at runtime, or inside a
+  Rakefile / rake-compiler recipe (mini_portile downloads
+  happen inside library code, not in `extconf.rb` text) is
+  not seen; multi-line Gemfile declarations (options on the
+  following line) are missed by the line-based source
+  check; the Ruby code view is a text state machine, not a
+  parser — interpolation inside a double-quoted string is
+  treated as string, regex literals are not recognised (a
+  `#` inside one reads as a comment), and only the first
+  heredoc opener on a line is followed.
 - **Error / environment leakage into tool results** (ERROR_INFO_LEAK,
   CAUTION) — MCP tool code returning raw exception text, stack traces,
   or environment dumps as tool results (the shape behind CVE-2026-119613,
