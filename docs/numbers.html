@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" href="icon.png">
 <title>Measured results — SkillScan by RakTikoo</title>
-<meta name="description" content="SkillScan's own measured detection and false-block rates on the public MaliciousSkillBench corpus, run 2026-12-14: 54.17% of malicious skills blocked (4,020 of 7,421), zero false blocks on 2,235 benign skills — and the misses, published alongside.">
+<meta name="description" content="SkillScan's own measured detection and false-block rates on the public MaliciousSkillBench corpus, run 2026-12-20: 54.17% of malicious skills blocked (4,020 of 7,421), zero false blocks on 2,235 benign skills — and the misses, published alongside.">
 <style>
   body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
   h1 { font-size: 1.7rem; line-height: 1.25; }
@@ -34,8 +34,8 @@ methodology, counting rules and caveats are in the repo's
 <p>The corpus is <strong>MaliciousSkillBench</strong> — 9,740 labelled
 skills: 7,505 malicious, 2,235 benign. First run 2026-11-11 with
 SkillScan v0.6.0; re-run 2026-11-19 (76 deterministic rules); re-run
-again <strong>2026-12-14</strong> with SkillScan v0.10.4
-(78 deterministic rules) — the figures below are the December run,
+again <strong>2026-12-20</strong> with SkillScan v0.10.7
+(81 deterministic rules) — the figures below are the 2026-12-20 run,
 made with the deterministic offline mode only (no <code>--llm</code>).
 Malicious skills were scanned as complete extracted folders; benign
 skills are shipped by the benchmark as frozen text, so each was scanned
@@ -52,15 +52,16 @@ were read as text only.</p>
 (6,116 of 7,421) of malicious skills; 24.7% of benign skills were flagged
 at any severity, all as CAUTION. Median scan time in the 2026-11-19 run
 was ~106 ms per malicious skill (p95 ~600 ms) and ~44 ms per benign
-skill; the 2026-12-14 re-run's timings were measured on a heavily
-shared machine under unrelated load and are not comparable, so they
-are not quoted here.</p>
+skill; the December re-runs' timings (2026-12-14 and 2026-12-20)
+were measured on a heavily shared machine under unrelated load and
+are not comparable, so they are not quoted here.</p>
 
 <h2>Detection by attack family</h2>
 
-<p>Multi-label membership; BLOCK / BLOCK+CAUTION, from the 2026-12-14 run.
-Against 2026-11-19 exactly one cell moved (data exfiltration BLOCK
-35.3% → 35.7% — one skill). The weak families are left in:</p>
+<p>Multi-label membership; BLOCK / BLOCK+CAUTION, from the 2026-12-20 run;
+every cell is identical to the 2026-12-14 run. Against 2026-11-19
+exactly one cell moved (data exfiltration BLOCK 35.3% → 35.7% — one
+skill). The weak families are left in:</p>
 
 <table>
   <tr><th>Family</th><th>Skills</th><th>BLOCK</th><th>BLOCK+CAUTION</th></tr>
@@ -77,6 +78,24 @@ Against 2026-11-19 exactly one cell moved (data exfiltration BLOCK
   <tr><td>Discovery / reconnaissance</td><td>5</td><td>20.0%</td><td>20.0%</td></tr>
   <tr><td>(No category assigned)</td><td>2,591</td><td>30.3%</td><td>67.5%</td></tr>
 </table>
+
+<h2>What moved in the 2026-12-20 run</h2>
+
+<p>Three releases landed after the 2026-12-14 run — v0.10.5
+(<code>MEDIA_PAYLOAD</code>, a payload smuggled in SVG metadata),
+v0.10.6 (<code>QUARANTINE_STRIP</code>, macOS quarantine stripping)
+and v0.10.7 (Ruby install-hook coverage) — and on this corpus they
+moved <strong>no verdicts at all</strong>, and exactly one finding:
+one malicious folder gains a <code>QUARANTINE_STRIP</code> caution
+for a literal <code>xattr -c</code> instruction; it was already
+BLOCK on other rules, so the headline is unchanged (BLOCK 4,020,
+BLOCK+CAUTION 82.41%). The other two changes are honest zeros here,
+each matching its ship-time pricing: no SVG in this corpus carries
+a <code>&lt;metadata&gt;</code> block (<code>MEDIA_PAYLOAD</code>
+fires 0 times), and no corpus folder contains a Ruby install-hook
+file or a <code>.gem</code> reference. The benign side is verdict-
+and finding-identical to 2026-12-14 on both benign sets — 0 false
+BLOCKs, the sixth consecutive full run at zero.</p>
 
 <h2>What moved in the 2026-12-14 run</h2>
 

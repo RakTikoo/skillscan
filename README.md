@@ -400,7 +400,7 @@ deterministic benchmark figures below are offline-mode
 numbers and do not change.
 
 **What remains open** (updated on every push; last updated
-2026-12-14):
+2026-12-20):
 
 - **Qwen's benign set is priced (completed 2026-11-23).**
   All 259 held-out benign skills recorded, 248 judged,
@@ -866,9 +866,10 @@ revision `d4b42ce5766a6e0359c987cf59c1007cb3795a90`. First run
 2026-11-11 with SkillScan v0.6.0; re-run 2026-11-19 (76
 deterministic rules, including the gap-wave rules described
 below); re-run again 2026-12-14 with SkillScan v0.10.4
-(78 deterministic rules) — the figures below are the
-December run, made with the deterministic offline mode only
-(no `--llm`). Malicious skills were scanned as
+(78 deterministic rules); re-run again 2026-12-20 with
+SkillScan v0.10.7 (81 deterministic rules) — the figures
+below are the 2026-12-20 run, made with the deterministic
+offline mode only (no `--llm`). Malicious skills were scanned as
 complete extracted folders; benign skills are shipped by the
 benchmark as frozen text, so each was scanned as a single
 `SKILL.md` folder. Nothing was executed — folders were read as
@@ -884,16 +885,17 @@ Detection at BLOCK+CAUTION (flagged at any severity): **82.4%**
 (6,116 of 7,421) of malicious skills; 24.7% of benign skills
 were flagged at any severity, all as CAUTION. Median scan time
 in the 2026-11-19 run was ~106 ms per malicious skill
-(p95 ~600 ms) and ~44 ms per benign skill; the 2026-12-14
-re-run's timings were measured on a heavily shared machine
-under unrelated load and are not comparable, so they are
-not quoted here.
+(p95 ~600 ms) and ~44 ms per benign skill; the December
+re-runs' timings (2026-12-14 and 2026-12-20) were measured
+on a heavily shared machine under unrelated load and are
+not comparable, so they are not quoted here.
 
 Detection by attack family (multi-label membership; BLOCK /
-BLOCK+CAUTION). Both columns are the 2026-12-14 run. Against
+BLOCK+CAUTION). Both columns are the 2026-12-20 run;
+every cell is identical to the 2026-12-14 run. Against
 the 2026-11-19 run exactly one cell moved — data
 exfiltration BLOCK 35.3% → 35.7%, one skill (see "What
-moved in this run (2026-12-14)" below) — because the four
+moved in this run (2026-12-14)" below) — because the
 releases since changed almost nothing on this corpus:
 
 | Family | Skills | BLOCK | BLOCK+CAUTION |
@@ -910,6 +912,26 @@ releases since changed almost nothing on this corpus:
 | Integrity / output manipulation | 97 | 2.1% | 28.9% |
 | Discovery / reconnaissance | 5 | 20.0% | 20.0% |
 | (No category assigned) | 2,591 | 30.3% | 67.5% |
+
+### What moved in this run (2026-12-20)
+
+Three releases landed after the 2026-12-14 run — v0.10.5
+(`MEDIA_PAYLOAD`, a payload smuggled in SVG metadata),
+v0.10.6 (`QUARANTINE_STRIP`, macOS quarantine stripping)
+and v0.10.7 (Ruby install-hook coverage) — and on this
+corpus they moved **no verdicts at all**, and exactly one
+finding: one malicious folder gains a `QUARANTINE_STRIP`
+caution for a literal `xattr -c` instruction; it was
+already BLOCK on other rules, so the headline is
+unchanged (BLOCK 4,020, BLOCK+CAUTION 82.4%). The other
+two changes are honest zeros here, each matching its
+ship-time pricing: no SVG in this corpus carries a
+`<metadata>` block (`MEDIA_PAYLOAD` fires 0 times), and
+no corpus folder contains a Ruby install-hook file or a
+`.gem` reference (v0.10.7's surfaces are absent here).
+The benign side is verdict- and finding-identical to
+2026-12-14 on both benign sets — 0 false BLOCKs, the
+sixth consecutive full run at zero.
 
 ### What moved in this run (2026-12-14)
 
