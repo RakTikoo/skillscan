@@ -476,8 +476,10 @@ RULES: list[Rule] = [
         "This package runs code automatically at install time: an npm "
         "lifecycle script (preinstall / install / postinstall / prepare), "
         "a setup.py that does more than declare metadata (subprocess, "
-        "network, sockets), or a Ruby extconf.rb / gemspec that does "
-        "more than declare metadata (shell commands, network, sockets). "
+        "network, sockets), a Ruby extconf.rb / gemspec that does "
+        "more than declare metadata (shell commands, network, sockets), "
+        "or a Rust build.rs that does more than compile the crate "
+        "(running programs, network, sockets). "
         "Install-time code runs before you ever call "
         "the tool — read it before installing.",
         r"(?!)never-matches-line-level",  # manifest-level, scanner.py
@@ -494,7 +496,7 @@ RULES: list[Rule] = [
     _rule(
         "DEPENDENCY_SOURCE", "caution",
         "A dependency manifest (package.json, requirements file, "
-        "pyproject.toml, setup.py, Pipfile, Gemfile) sources a dependency from "
+        "pyproject.toml, setup.py, Pipfile, Gemfile, Cargo.toml) sources a dependency from "
         "OUTSIDE the official package registry: a git URL, a direct "
         "http(s) archive link, a local file path, or a non-official "
         "package index. Registry artefacts are at least versioned and "

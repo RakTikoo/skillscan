@@ -4,6 +4,52 @@ All notable changes to SkillScan, newest first. Versions follow the
 scanner's own `__version__`; every release below passed the full test
 suites and an adversarial review before it was pushed.
 
+## v0.10.8 — 2026-12-20
+
+- **Cargo install-time coverage (no new rules; count stays 81)** —
+  the install-time checks learned the Rust surfaces. Until now a
+  Rust crate's build-time code was invisible as install-time code:
+  a `build.rs` that downloaded a file over HTTP and wrote it into
+  the source tree during `cargo build` rated only a generic
+  network CAUTION, and a `Cargo.toml` pulling a dependency from a
+  git repository rated PASS. Two extensions, both mirroring the
+  shipped npm / `setup.py` / Ruby discipline: (1) `build.rs` files
+  get the install-time behaviour pass — running a program
+  (`Command::new`) or network behaviour (sockets, `reqwest`,
+  `ureq`, the `curl` crate, a `hyper` client) on a comment- and
+  string-stripped Rust code view (line and nested block comments
+  blanked; normal, byte and raw string contents blanked) fires
+  PACKAGE_INSTALL_SCRIPT (CAUTION); a network fetch or a
+  download/execute verb in that code adds
+  PACKAGE_INSTALL_SCRIPT_EXEC (BLOCK), and a `set_var` of a
+  loader variable fires ENV_INJECTION_INSTALL. Presence alone
+  fires nothing: the standard build shapes (the `cc` crate
+  driving the compiler, `bindgen` bindings, `prost-build`
+  protobufs, `cargo:` flag output) use no behaviour token, and a
+  hit whose only behaviour is a read-only git version read
+  (`git describe` / `rev-parse` / `ls-files` — the vergen
+  version-stamping shape) is not a hit. (2) A `Cargo.toml`
+  declaring a `git =` dependency (dependency table or `[patch]`
+  entry), or replacing the crates.io source (`replace-with`, or
+  a `[source]` registry URL that is not the crates.io index),
+  fires DEPENDENCY_SOURCE, so the existing DEPENDENCY_EXECUTION
+  combination can arm for Rust crates. Corpus evidence: neither
+  benign corpus (392 benign-code + 2,235 corpus benign) contains
+  any `build.rs` or `Cargo.toml` file, and the malicious corpus
+  contains four `Cargo.toml` files (no git source, no source
+  replacement) and no `build.rs`, so the measured
+  verdict/finding diff is zero on all three sets — the shapes
+  postdate the corpus. Stated limits: `path =` dependencies are
+  not flagged (the normal workspace shape; a path dep's code is
+  already inside the scanned tree, a git dep's code is not);
+  an alternate registry named on a dependency carries no URL
+  and is not judged; `include!` / `#[path]` helper modules of a
+  `build.rs` are not followed; a program name assembled in a
+  variable is seen as a Command call but its target is not
+  judged; the Rust code view is a text state machine, not a
+  parser — format-string interpolation is treated as string,
+  and `macro_rules` bodies are judged as ordinary code.
+
 ## v0.10.7 — 2026-12-20
 
 - **Ruby install-hook coverage (no new rules; count stays 81)** —

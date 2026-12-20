@@ -382,6 +382,58 @@ above. Stated with the same honesty standard:
   treated as string, regex literals are not recognised (a
   `#` inside one reads as a comment), and only the first
   heredoc opener on a line is followed.
+- **Rust install-time code** (PACKAGE_INSTALL_SCRIPT /
+  PACKAGE_INSTALL_SCRIPT_EXEC / DEPENDENCY_SOURCE, extended
+  v0.10.8) — Rust crates run code at build time: `build.rs`
+  executes for `cargo install` and for every build of every
+  crate that depends on the crate, so a malicious crate's
+  payload can ride its build script exactly as a gem's rides
+  `extconf.rb`. Until v0.10.8 none of this was framed as
+  install-time code: a `build.rs` that downloaded a file over
+  HTTP and wrote it into the source tree rated only a generic
+  network CAUTION, and a `Cargo.toml` pulling a dependency
+  from a git repository rated PASS.
+  **Covered (v0.10.8)**: `build.rs` files get the `setup.py`
+  behaviour discipline on a comment- and string-stripped Rust
+  code view (line and nested block comments blanked, normal /
+  byte / raw string and char contents blanked) — running a
+  program (`Command::new`) or network behaviour (sockets,
+  `reqwest`, `ureq`, the `curl` crate, a `hyper` client) is
+  PACKAGE_INSTALL_SCRIPT (CAUTION); a network fetch or a
+  download/execute verb in that code adds
+  PACKAGE_INSTALL_SCRIPT_EXEC (BLOCK); a `set_var` of a
+  loader variable fires ENV_INJECTION_INSTALL. Presence
+  alone fires nothing: the standard build shapes — the `cc`
+  crate driving the compiler, `bindgen` generating bindings,
+  `prost-build` compiling protobufs, `cargo:` flag output —
+  use no behaviour token, and a hit whose only behaviour is a
+  read-only git version read (`git describe` / `rev-parse` /
+  `ls-files`, the vergen version-stamping shape) is not a
+  hit. A `Cargo.toml` declaring a `git =` dependency (in a
+  dependency table or a `[patch]` entry) or replacing the
+  crates.io source (`replace-with`, or a `[source]` registry
+  URL that is not the crates.io index) is DEPENDENCY_SOURCE,
+  so DEPENDENCY_EXECUTION can arm for Rust crates. Corpus
+  evidence: neither benign corpus (392 benign-code + 2,235
+  corpus benign) contains any `build.rs` or `Cargo.toml`
+  file at all, and the malicious corpus's four `Cargo.toml`
+  files carry no git source or source replacement, so the
+  measured verdict/finding diff is zero on all three sets —
+  the zero is structural as well as measured, and the shape
+  is proven by fixtures instead (`run_v02_tests.py` cargo
+  set). Stated limits: `path =` dependencies are NOT flagged
+  — inside a workspace they are the normal shape, and a path
+  dep's code is already inside the scanned tree, while a git
+  dep's code is not in the folder at all and arrives at
+  build time; an alternate registry named on a dependency
+  (`registry = "name"`) carries no URL and is not judged;
+  helper modules a `build.rs` pulls in via `include!` or
+  `#[path]` are not followed; behaviour assembled at runtime
+  (a program name built in a variable) is seen as a Command
+  call but its target is not judged; the Rust code view is a
+  text state machine, not a parser — interpolation inside a
+  format string is treated as string, and `macro_rules`
+  bodies are judged as ordinary code.
 - **Error / environment leakage into tool results** (ERROR_INFO_LEAK,
   CAUTION) — MCP tool code returning raw exception text, stack traces,
   or environment dumps as tool results (the shape behind CVE-2026-119613,

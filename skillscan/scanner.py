@@ -4345,6 +4345,269 @@ def _ruby_install_findings(rel: str, path: Path, text: str,
             return
 
 
+# --------------------------------------------------------------------------
+# Rust install-time files: build.rs behaviour
+# --------------------------------------------------------------------------
+#
+# A crate's build.rs RUNS at build time — for `cargo install`, for
+# the first build of a git/path dependency, and for every build of
+# every crate that depends on it — install-time code in the
+# PACKAGE_INSTALL_SCRIPT sense, judged with the setup.py discipline:
+# behaviour (running a program, network) on a comment- and
+# string-stripped code view is CAUTION; a network fetch or a
+# download/execute verb in that code is PACKAGE_INSTALL_SCRIPT_EXEC.
+# Presence alone fires nothing: most crates with native code ship a
+# build.rs, and the standard shapes — driving the C compiler through
+# the `cc` crate, generating bindings with `bindgen`, compiling
+# protobufs with `prost-build`, printing `cargo:` flags — use no
+# behaviour token at all. A hit whose only behaviour is a read-only
+# git version read (`git describe` / `rev-parse` / `ls-files` via
+# Command — the vergen version-stamping shape) is not a hit, the
+# _BENIGN_LIFECYCLE_RES rationale.
+
+_RUST_SHELL_BEHAVIOUR_RE = re.compile(r"Command\s*::\s*new\s*\(")
+_RUST_NET_BEHAVIOUR_RE = re.compile(
+    r"TcpStream\b|UdpSocket\b|reqwest\s*::|ureq\s*::|"
+    r"curl\s*::\s*easy\b|hyper\s*::\s*Client\b")
+_RUST_GIT_READ_ARG_RE = re.compile(
+    r"[\"'](?:describe|rev-parse|ls-files)[\"']")
+_RUST_ENV_SET_RE = re.compile(
+    r"set_var\s*\(\s*[\"']"
+    r"(?:LD_PRELOAD|DYLD_INSERT_LIBRARIES|PYTHONSTARTUP|PYTHONPATH)"
+    r"[\"']")
+
+
+def _rust_code_view(text: str):
+    """(code_lines, plain_lines) for a Rust source.
+
+    code_lines: comments stripped, string/char contents blanked
+    (positions preserved) — the behaviour regexes judge this view.
+    plain_lines: comments stripped only — a Command call's program
+    name and arguments live inside string literals, so the git-read
+    judgement reads this view. Block comments nest in Rust and are
+    tracked by depth; normal, byte, raw (r#"…"#) and byte-raw
+    strings are recognised, as are char literals (told apart from
+    lifetime ticks by shape). Approximations (stated in
+    AUDIT_COVERAGE): interpolation inside a format string is
+    treated as string, macro_rules bodies are judged as ordinary
+    code, and a char literal holding an escaped quote can end the
+    literal early in this view."""
+    code_lines: list[str] = []
+    plain_lines: list[str] = []
+    state = None  # None | "str" | "raw"
+    raw_hashes = 0
+    block_depth = 0
+    for line in text.split("\n"):
+        code_chars: list[str] = []
+        plain_chars: list[str] = []
+        i = 0
+        n = len(line)
+        while i < n:
+            ch = line[i]
+            nxt = line[i + 1] if i + 1 < n else ""
+            if block_depth:
+                plain_chars.append(" ")
+                code_chars.append(" ")
+                if ch == "/" and nxt == "*":
+                    block_depth += 1
+                    plain_chars.append(" ")
+                    code_chars.append(" ")
+                    i += 2
+                    continue
+                if ch == "*" and nxt == "/":
+                    block_depth -= 1
+                    plain_chars.append(" ")
+                    code_chars.append(" ")
+                    i += 2
+                    continue
+                i += 1
+                continue
+            if state == "str":
+                plain_chars.append(ch)
+                code_chars.append("x")
+                if ch == "\\" and nxt:
+                    plain_chars.append(nxt)
+                    code_chars.append("x")
+                    i += 2
+                    continue
+                if ch == '"':
+                    state = None
+                i += 1
+                continue
+            if state == "raw":
+                plain_chars.append(ch)
+                code_chars.append("x")
+                if ch == '"' and line[i + 1:i + 1 + raw_hashes] \
+                        == "#" * raw_hashes:
+                    for _ in range(raw_hashes):
+                        plain_chars.append("#")
+                        code_chars.append("x")
+                    i += 1 + raw_hashes
+                    state = None
+                    continue
+                i += 1
+                continue
+            # Code state.
+            if ch == "/" and nxt == "/":
+                break  # line comment: the rest is prose
+            if ch == "/" and nxt == "*":
+                block_depth = 1
+                plain_chars.extend("  ")
+                code_chars.extend("  ")
+                i += 2
+                continue
+            if ch == '"':
+                state = "str"
+                plain_chars.append(ch)
+                code_chars.append(" ")
+                i += 1
+                continue
+            if ch in "rb" or (ch == "b" and nxt == "r"):
+                # Possible string prefix: b"…", r"…", br"…", and the
+                # raw forms r#"…"#, br##"…"##. Anything else is an
+                # identifier character and falls through as code.
+                j = i
+                if line[j] == "b":
+                    j += 1
+                if j < n and line[j] == "r":
+                    k = j + 1
+                    hashes = 0
+                    while k < n and line[k] == "#":
+                        hashes += 1
+                        k += 1
+                    if k < n and line[k] == '"':
+                        for t in range(i, k):
+                            plain_chars.append(line[t])
+                            code_chars.append(" ")
+                        plain_chars.append('"')
+                        code_chars.append(" ")
+                        if hashes:
+                            state = "raw"
+                            raw_hashes = hashes
+                        else:
+                            state = "str"
+                        i = k + 1
+                        continue
+                elif ch == "b" and nxt == '"':
+                    plain_chars.extend('b"')
+                    code_chars.extend("  ")
+                    state = "str"
+                    i += 2
+                    continue
+                plain_chars.append(ch)
+                code_chars.append(ch)
+                i += 1
+                continue
+            if ch == "'":
+                # Char literal ('a', '\n', '\'') vs lifetime ('a):
+                # a literal is an escape, or one character followed
+                # by the closing tick.
+                if nxt == "\\" or (i + 2 < n and line[i + 2] == "'"
+                                   and nxt not in ("\n",)):
+                    plain_chars.append(ch)
+                    code_chars.append(" ")
+                    i += 1
+                    while i < n:
+                        c2 = line[i]
+                        plain_chars.append(c2)
+                        code_chars.append("x")
+                        i += 1
+                        if c2 == "\\" and i < n:
+                            plain_chars.append(line[i])
+                            code_chars.append("x")
+                            i += 1
+                            continue
+                        if c2 == "'":
+                            break
+                    continue
+                plain_chars.append(ch)
+                code_chars.append(ch)
+                i += 1
+                continue
+            plain_chars.append(ch)
+            code_chars.append(ch)
+            i += 1
+        code_lines.append("".join(code_chars))
+        plain_lines.append("".join(plain_chars))
+    return code_lines, plain_lines
+
+
+def _rust_statement(code_lines: list[str], plain_lines: list[str],
+                    idx: int) -> tuple[str, str]:
+    """(code, plain) of the statement starting at line idx: lines up
+    to and including the first whose code view holds a ';', bounded
+    at six lines — a Command call's arguments commonly sit on the
+    following lines."""
+    code_parts: list[str] = []
+    plain_parts: list[str] = []
+    for j in range(idx, min(idx + 6, len(code_lines))):
+        code_parts.append(code_lines[j])
+        plain_parts.append(plain_lines[j])
+        if ";" in code_lines[j]:
+            break
+    return "\n".join(code_parts), "\n".join(plain_parts)
+
+
+def _rust_hit_is_git_read(code_lines: list[str],
+                          plain_lines: list[str], idx: int) -> bool:
+    """True when a line's only shell behaviour is a read-only git
+    version read (the vergen version-stamping shape). A download
+    verb anywhere in the statement, a second Command call, or a
+    non-git program all disqualify it."""
+    code, plain = _rust_statement(code_lines, plain_lines, idx)
+    if _INSTALL_EXEC_RE.search(plain):
+        return False
+    if len(_RUST_SHELL_BEHAVIOUR_RE.findall(code)) != 1:
+        return False
+    if not re.search(r"Command\s*::\s*new\s*\(\s*[\"']git[\"']",
+                     plain):
+        return False
+    return bool(_RUST_GIT_READ_ARG_RE.search(plain))
+
+
+def _rust_behaviour(text: str):
+    """(hits, env_lineno) for one build.rs text.
+    hits: list of (lineno, is_net, raw_line)."""
+    code_lines, plain_lines = _rust_code_view(text)
+    raw_lines = text.split("\n")
+    hits = []
+    for idx, code in enumerate(code_lines):
+        net = bool(_RUST_NET_BEHAVIOUR_RE.search(code))
+        shell = bool(_RUST_SHELL_BEHAVIOUR_RE.search(code))
+        if not net and not shell:
+            continue
+        if shell and not net and _rust_hit_is_git_read(
+                code_lines, plain_lines, idx):
+            continue
+        raw = raw_lines[idx] if idx < len(raw_lines) else ""
+        hits.append((idx + 1, net, raw))
+    env_line = None
+    for idx, plain in enumerate(plain_lines):
+        if _RUST_ENV_SET_RE.search(plain):
+            env_line = idx + 1
+            break
+    return hits, env_line
+
+
+def _rust_install_findings(rel: str, path: Path, text: str,
+                           lines: list[str], add, root: Path) -> None:
+    """PACKAGE_INSTALL_SCRIPT / _EXEC for build.rs files."""
+    hits, env_line = _rust_behaviour(text)
+    if env_line is not None:
+        add("ENV_INJECTION_INSTALL", rel, env_line,
+            lines[env_line - 1] if 0 < env_line <= len(lines) else "")
+    if hits:
+        add("PACKAGE_INSTALL_SCRIPT", rel, hits[0][0], hits[0][2])
+        code_lines, plain_lines = _rust_code_view(text)
+        for lineno, is_net, raw in hits:
+            _, stmt_plain = _rust_statement(
+                code_lines, plain_lines, lineno - 1)
+            if is_net or _INSTALL_EXEC_RE.search(raw) \
+                    or _INSTALL_EXEC_RE.search(stmt_plain):
+                add("PACKAGE_INSTALL_SCRIPT_EXEC", rel, lineno, raw)
+                break
+
+
 def _package_findings(rel: str, path: Path, text: str, lines: list[str],
                       add, root: Path, note=None) -> None:
     def classify_lifecycle(line: int, command: str) -> None:
@@ -4451,6 +4714,11 @@ def _package_findings(rel: str, path: Path, text: str, lines: list[str],
         # time and when a source checkout is installed. Both are
         # install-time code, judged with the setup.py discipline.
         _ruby_install_findings(rel, path, text, lines, add, root)
+    elif path.name == "build.rs":
+        # build.rs runs at build time for every build of the crate
+        # — `cargo install`, and every dependent's build — so it is
+        # install-time code, judged with the setup.py discipline.
+        _rust_install_findings(rel, path, text, lines, add, root)
 
 
 # --------------------------------------------------------------------------
@@ -4604,6 +4872,18 @@ _GEMFILE_OFF_REGISTRY_RE = re.compile(
     r":(?:git|github|path|svn|hg)\s*=>)")
 
 
+_CARGO_OFF_REGISTRY_RES = [
+    # A dependency (or a [patch] entry) sourced from a git
+    # repository: git = "https://…" in a dependency table.
+    re.compile(r"\bgit\s*=\s*[\"']"),
+    # Replacing the crates.io source for the whole build.
+    re.compile(r"\breplace-with\s*="),
+]
+_CARGO_SOURCE_REGISTRY_RE = re.compile(
+    r"\[\s*source\.[^\]]+\][^\[]{0,400}?registry\s*=\s*"
+    r"[\"'](https?://[^\"']+)[\"']", re.DOTALL)
+
+
 def _gemfile_source_off_registry(url: str) -> bool:
     """True for a Gemfile `source` URL that is not rubygems.org,
     the Ruby registry (the _index_url_off_registry judgement with
@@ -4753,6 +5033,34 @@ def _dependency_findings(rel: str, path: Path, text: str,
             if _GEMFILE_OFF_REGISTRY_RE.search(code):
                 add("DEPENDENCY_SOURCE", rel, lineno, line)
                 return
+    elif name == "Cargo.toml":
+        # A Cargo dependency sourced from a git repository bypasses
+        # crates.io exactly as a git Gemfile entry bypasses
+        # rubygems.org, and a [source] replacement swaps the whole
+        # registry. `path =` dependencies are NOT flagged: inside a
+        # workspace they are the normal shape, and a path dep's code
+        # is already inside the scanned tree — a git dep's code is
+        # not in the folder at all and arrives at build time. An
+        # alternate registry named on a dependency (`registry =`)
+        # carries no URL and is not judged; a [source] table whose
+        # registry URL is not the crates.io index is.
+        code = _blank_full_line_comments(text)
+        for pattern in _CARGO_OFF_REGISTRY_RES:
+            m = pattern.search(code)
+            if m:
+                line_no = code[:m.start()].count("\n") + 1
+                add("DEPENDENCY_SOURCE", rel, line_no,
+                    lines[line_no - 1] if 0 < line_no <= len(lines)
+                    else "")
+                return
+        m = _CARGO_SOURCE_REGISTRY_RE.search(code)
+        if m and not m.group(1).lower().startswith(
+                "https://github.com/rust-lang/crates.io-index"):
+            line_no = code[:m.start()].count("\n") + 1
+            add("DEPENDENCY_SOURCE", rel, line_no,
+                lines[line_no - 1] if 0 < line_no <= len(lines)
+                else "")
+            return
 
 
 # --- v0.5 offline typosquat check (design §4) ------------------------------
