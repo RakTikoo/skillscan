@@ -4,6 +4,58 @@ All notable changes to SkillScan, newest first. Versions follow the
 scanner's own `__version__`; every release below passed the full test
 suites and an adversarial review before it was pushed.
 
+## v0.10.6 — 2026-12-20
+
+- **New rules: QUARANTINE_STRIP (CAUTION) and
+  QUARANTINE_STRIP_CHAIN (BLOCK; rule count 79 → 81)** —
+  macOS quarantine stripping. The December 2026
+  zotero-mcp-server supply-chain compromise (~42k
+  downloads/month) downloaded its payload and then removed
+  the file's `com.apple.quarantine` extended attribute with
+  `xattr`, so Gatekeeper never checked the file before it
+  ran; until now no rule matched `xattr` or `spctl` at all
+  and the strip was invisible (baseline probes: the attack
+  shapes rated only a generic NETWORK_ACCESS caution). A
+  dedicated matcher, judged with the scanner's shell
+  statement tokeniser (so quoted prose, comments and
+  detector search strings do not fire, while shell commands
+  and Python subprocess strings/lists do), fires
+  QUARANTINE_STRIP on the clear-all form (`xattr -c`, any
+  flag group containing `c`), the targeted form
+  (`xattr -d com.apple.quarantine`, combined flag groups
+  included), and `spctl --master-disable`, in code and in
+  prose instructions (negation-guarded safety prose does
+  not fire). Standalone severity is CAUTION by design: the
+  honest habitat is real — `xattr -cr` on a self-installed
+  app is the widely published remedy for the "app is
+  damaged" error, and developers clear quarantine on their
+  own builds — and both honest probes rate CAUTION with no
+  chain. When the same file also carries a
+  download-and-run chain (code: an http(s) URL with a
+  fetch verb; prose: the existing prose-chain test),
+  QUARANTINE_STRIP_CHAIN fires at BLOCK: a file that is
+  fetched and stripped in one place has had the one check
+  macOS applies to new downloads removed from exactly the
+  file that needed it. Corpus evidence: neither benign
+  corpus contains the tokens `xattr` or `spctl` at all,
+  and a verdict- and finding-diff over both benign corpora
+  (392 benign-code + 2,235 corpus benign) showed zero
+  changes; only two of the 7,421 malicious folders contain
+  the tokens — one (ASB04_006870) gains a QUARANTINE_STRIP
+  caution for a literal `xattr -c` instruction in its
+  SKILL.md, its verdict unchanged (already BLOCK on other
+  rules), and the other only mentions `xattr -d
+  quarantine` without the full attribute name, which does
+  not fire. The documented compromise itself postdates
+  the corpus. Stated
+  limits: `xattr -w` (writing an attribute) is not matched
+  — no evidence it is an attack shape; deleting any
+  attribute other than `com.apple.quarantine` is not
+  matched; reading/listing attributes is not matched; the
+  attribute name in a variable, a runtime-assembled
+  command, and a chain split across two files are missed
+  (the combination is same-file by design).
+
 ## v0.10.5 — 2026-12-20
 
 - **New rule: MEDIA_PAYLOAD (BLOCK; rule count 78 → 79)** —

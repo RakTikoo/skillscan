@@ -3,7 +3,7 @@ message: "If you use this software, please cite it as below."
 authors:
   - name: RakTikoo
 title: "skillscan: scan an AI agent skill or MCP server before you install it"
-version: 0.10.5
+version: 0.10.6
 date-released: 2026-12-20
 license: MIT
 url: "https://github.com/RakTikoo/skillscan"

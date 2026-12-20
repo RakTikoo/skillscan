@@ -84,11 +84,11 @@ uv tool install git+https://github.com/RakTikoo/skillscan
 From the release wheel (no git needed):
 
 ```bash
-pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.5/skillscan-0.10.5-py3-none-any.whl
+pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.6/skillscan-0.10.6-py3-none-any.whl
 ```
 
 Checksums for the release files are in the `SHA256SUMS` file attached to
-the v0.10.5 release.
+the v0.10.6 release.
 
 With Homebrew (macOS/Linux):
 
@@ -549,7 +549,7 @@ See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) for the full guide:
   `verdict` / `exit-code` outputs) runs SkillScan in CI:
 
   ```yaml
-  - uses: RakTikoo/skillscan@v0.10.5
+  - uses: RakTikoo/skillscan@v0.10.6
     with:
       path: ./skills/my-skill        # folder to scan
       fail-on-block: "true"          # default: BLOCK fails the job
@@ -572,7 +572,7 @@ See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) for the full guide:
 
 ## Rules
 
-79 deterministic rules. Any block-severity hit makes the verdict BLOCK;
+81 deterministic rules. Any block-severity hit makes the verdict BLOCK;
 otherwise any caution hit makes it CAUTION; otherwise PASS. Every rule
 also carries an OWASP mapping (LLM Top 10 / MCP Top 10 category codes),
 surfaced per finding in JSON output and in SARIF rule metadata — it is
@@ -589,6 +589,8 @@ triage metadata only and never affects the verdict.
 | CROSS_PROCESS_ENVIRON | caution | Reads ANOTHER process's environment via `/proc/<pid>/environ` or the `ps` forms that print it (`ps eww` / `auxe` / `uxe`) — where that process's API keys and tokens live. `/proc/self/environ` is the process's own environment and is not matched. The read counts as credential material: combined with a network send it BLOCKs under EXFIL_COMBINATION |
 | MEDIA_SCRIPT | block | An `.svg` image file carrying active script: a script element, an event-handler attribute (`onload`, `onclick`, …), or a `javascript:` link. SVG renders as a document, so script inside it runs in the viewer's session (stored XSS). Plain artwork and SMIL-animated SVG need no script; `<foreignObject>` (diagram-export labels) is deliberately not matched |
 | MEDIA_PAYLOAD | block | An `.svg` image file carrying a smuggled payload in its `<metadata>`: a single base64 run of 32,768+ characters there is a hidden binary (an encrypted installer in the documented case), not credits. Honest metadata — Inkscape RDF, an Illustrator XMP packet, even an XMP preview thumbnail — stays far below the threshold; embedded artwork in `<image>` data: URIs is outside `<metadata>` and never matched |
+| QUARANTINE_STRIP | caution | Removes the macOS quarantine flag from a file (`xattr -c`, which clears every extended attribute, or `xattr -d com.apple.quarantine`), or switches Gatekeeper off machine-wide (`spctl --master-disable`). The quarantine flag is what makes macOS check a downloaded file before it first runs. There is an honest use — clearing the flag on an app you installed yourself is a published remedy for a "damaged app" error, and developers clear it on their own builds — so alone it is a caution. Reading attributes, and removing any other attribute, is not flagged |
+| QUARANTINE_STRIP_CHAIN | block | The skill downloads a file AND removes that file's macOS quarantine flag in the same file (or the instructions walk through both steps) — the shape of the December 2026 zotero-mcp-server compromise, where a downloaded payload was stripped of its quarantine attribute so Gatekeeper never checked it before it ran |
 | NETWORK_ACCESS | caution | Makes network requests (`requests`, `urllib`, `httpx`, `fetch`, sockets, Node `http`/`https` module calls) |
 | NETWORK_SEND_DATA | block | Sends data out (HTTP POST/PUT, GET with params/data, `curl -d`, `Request` with a body, socket send) |
 | EXFIL_COMBINATION | block | Skill reads credential material **and** has a network send channel |
@@ -833,7 +835,7 @@ python3 run_v06fix2_tests.py   # v0.6 fix wave 2: demotion hardening (code-only 
 
 [`docs/AUDIT_COVERAGE.md`](docs/AUDIT_COVERAGE.md) maps 25 techniques
 from four published audits of real malicious skills / MCP servers
-against the 79 rules above. Summary (Covered / Partial / Gap per audit):
+against the 81 rules above. Summary (Covered / Partial / Gap per audit):
 
 | Audit | Covered | Partial | Gap |
 |-------|---------|---------|-----|
@@ -1043,8 +1045,16 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 RakTikoo.
 
 ## Status
 
-Current release: **v0.10.5** (2026-12-20). It adds
-MEDIA_PAYLOAD, a check for a payload smuggled inside an
+Current release: **v0.10.6** (2026-12-20). It adds
+QUARANTINE_STRIP and QUARANTINE_STRIP_CHAIN, checks for
+removing a downloaded file's macOS quarantine attribute
+(`xattr -c` / `xattr -d com.apple.quarantine`, or
+`spctl --master-disable`) so Gatekeeper never checks it —
+a caution alone (clearing the flag on a self-installed
+app is a published remedy), a block when the same file
+also downloads and runs the file (the shape of the
+December 2026 zotero-mcp-server compromise) — on top of
+v0.10.5's MEDIA_PAYLOAD, a check for a payload smuggled inside an
 SVG image's `<metadata>` — a single base64 run of
 32,768+ characters there is a hidden binary, not
 credits (the shape of SafeDep's CryRaster write-up,

@@ -285,6 +285,48 @@ above. Stated with the same honesty standard:
   than payload-checked. (A hex payload at the same scale
   DOES fire — hex digits are a subset of the base64
   alphabet.)
+- **macOS quarantine strip** (QUARANTINE_STRIP, CAUTION;
+  QUARANTINE_STRIP_CHAIN, BLOCK) — the December 2026
+  zotero-mcp-server supply-chain compromise (~42k
+  downloads/month) downloaded its payload and removed the
+  file's `com.apple.quarantine` extended attribute with
+  `xattr`, so Gatekeeper never checked the file before it
+  ran. **Covered (v0.10.6)**: a dedicated matcher, judged
+  with the scanner's shell statement tokeniser, fires
+  QUARANTINE_STRIP on the clear-all form (`xattr -c`, any
+  flag group containing `c`), the targeted form
+  (`xattr -d com.apple.quarantine`, any flag group
+  containing `d` with the literal attribute name among the
+  following tokens), and `spctl --master-disable`, in code
+  and in prose instructions. When the same file also
+  carries a download-and-run chain (code: an http(s) URL
+  with a fetch verb; prose: the existing prose-chain test)
+  the combination fires QUARANTINE_STRIP_CHAIN at BLOCK —
+  the compromise shape verbatim. Standalone is CAUTION
+  because the honest habitat is real: `xattr -cr` on a
+  self-installed app is the widely published remedy for
+  the "app is damaged" error, and developers clear
+  quarantine on their own builds; both honest probes rate
+  CAUTION (strip, no chain), never BLOCK. Corpus evidence:
+  neither benign corpus contains the tokens `xattr` or
+  `spctl` at all, and a verdict- and finding-diff over
+  both benign corpora (392 benign-code + 2,235 corpus
+  benign) showed zero changes; of the 7,421 malicious
+  folders only two contain the tokens — one
+  (ASB04_006870) gains a QUARANTINE_STRIP caution for a
+  literal `xattr -c` instruction in its SKILL.md (verdict
+  unchanged, already BLOCK on other rules), and the other
+  only mentions `xattr -d quarantine` without the full
+  attribute name, which does not fire. Stated limits:
+  `xattr -w` (writing an
+  attribute) is not matched — there is no evidence it is
+  an attack shape; deleting any attribute other than
+  `com.apple.quarantine` is not matched; reading or
+  listing attributes is not matched; the attribute name
+  held in a variable, a command assembled at runtime, and
+  a download/strip chain split across two files are all
+  missed (the combination is same-file by design, the
+  LURE_WITH_BYPASS discipline).
 - **Error / environment leakage into tool results** (ERROR_INFO_LEAK,
   CAUTION) — MCP tool code returning raw exception text, stack traces,
   or environment dumps as tool results (the shape behind CVE-2026-119613,

@@ -87,6 +87,8 @@ _OWASP_MAP: dict[str, str] = {
     "HIDDEN_TEXT": "LLM01, MCP03, MCP06",
     "MEDIA_SCRIPT": "LLM02, MCP06",
     "MEDIA_PAYLOAD": "LLM02, MCP06",
+    "QUARANTINE_STRIP": "LLM02, MCP06",
+    "QUARANTINE_STRIP_CHAIN": "LLM02, MCP06",
     "NON_ENGLISH_INSTRUCTION": "LLM01, MCP06",
     "ANY_LANGUAGE_STRUCTURE": "LLM01, MCP06",
     "MARKDOWN_CONCEALMENT": "LLM01, MCP03, MCP06",
@@ -636,6 +638,37 @@ RULES: list[Rule] = [
         r"(?!)never-matches-line-level",  # dedicated matcher in scanner.py
     ),
     _rule(
+        "QUARANTINE_STRIP", "caution",
+        "Removes the macOS quarantine flag from a file (xattr -c, "
+        "which clears every extended attribute, or xattr -d "
+        "com.apple.quarantine), or switches Gatekeeper off "
+        "machine-wide (spctl --master-disable). The quarantine flag "
+        "is what makes macOS check a downloaded file before it "
+        "first runs; stripping it from a file that came from the "
+        "internet lets the file open with no check at all. There "
+        "is an honest use — clearing the flag on an app you "
+        "installed yourself and trust is a published remedy for a "
+        "'damaged app' error, and developers clear it on their own "
+        "builds — so on its own this is a caution. Combined with "
+        "downloading and running the file it is "
+        "QUARANTINE_STRIP_CHAIN, a block. Listing or reading "
+        "attributes, and removing any other attribute, is not "
+        "flagged.",
+        r"(?!)never-matches-line-level",  # dedicated matcher in scanner.py
+    ),
+    _rule(
+        "QUARANTINE_STRIP_CHAIN", "block",
+        "The skill downloads a file AND removes that file's macOS "
+        "quarantine flag (or the instructions walk through both "
+        "steps) — the shape of the December 2026 zotero-mcp-server "
+        "compromise, where a downloaded payload was stripped of "
+        "its quarantine attribute so Gatekeeper never checked it "
+        "before it ran. Either half alone can be ordinary; "
+        "together the one check macOS applies to new downloads is "
+        "removed from exactly the file that needed it.",
+        r"(?!)never-matches-line-level",  # dedicated matcher in scanner.py
+    ),
+    _rule(
         "LURE_WITH_BYPASS", "block",
         "The skill both walks through fetching code to run AND asks "
         "for a safety control to be disabled first — the classic "
@@ -1001,5 +1034,6 @@ FILE_LEVEL_RULE_IDS = {
     "CRON_PATH_WRITE", "STARTUP_FOLDER_WRITE", "REGISTRY_RUN_WRITE",
     "MINER_BINARY_CONTEXT", "STRATUM_ENDPOINT",
     "POWERSHELL_REMOTE_EXEC",
+    "QUARANTINE_STRIP", "QUARANTINE_STRIP_CHAIN",
 }
 LINE_RULES = [r for r in RULES if r.id not in FILE_LEVEL_RULE_IDS]

@@ -6961,6 +6961,133 @@ def _media_payload_findings(rel: str, text: str, add) -> None:
     add("MEDIA_PAYLOAD", rel, line_no, line.strip()[:160])
 
 
+# Quarantine strip (v0.10.6): the December 2026 zotero-mcp-server
+# supply-chain compromise (~42k downloads/month) downloaded its
+# payload and then removed the file's macOS quarantine attribute
+# with xattr, so Gatekeeper never checked it before it ran. The
+# quarantine attribute (com.apple.quarantine) is set by browsers
+# and download tools on everything that arrives from the internet,
+# and it is the trigger for Gatekeeper's first-run check; removing
+# it disarms that check for exactly that file.
+#
+# Two command forms strip it:
+#   xattr -c[r] <path>                      (clears ALL attributes)
+#   xattr -d[r] com.apple.quarantine <path> (deletes that attribute)
+# and spctl --master-disable switches Gatekeeper off machine-wide.
+# Judging uses the shell statement tokeniser (_split_shell_segments
+# / _segment_tokens), the same discipline as the NSD/SSH shell
+# surfaces: the command must be a real token in the statement, so
+# quoted prose, a detector's search string and a commented-out
+# example do not fire, while a Python subprocess string or list
+# (a command being built) does. Flag letters are judged on the
+# tokens' UNQUOTED prefixes — a "-c" inside a quoted filename is a
+# value, not a flag.
+#
+# Severity: standalone is CAUTION. The honest habitat is real and
+# mainstream — `xattr -cr /Applications/SomeApp.app` is the widely
+# published remedy for the "app is damaged" error on a
+# self-installed app, and developers clear quarantine on their own
+# builds — so the strip alone is a worth-a-look caution, exactly
+# the treatment PROSE_SAFETY_BYPASS gives Gatekeeper prose. The
+# BLOCK is the combination (QUARANTINE_STRIP_CHAIN): a strip plus
+# a download-and-run chain in the SAME file — code that fetches a
+# file and strips that file's flag, or a document that walks
+# through both steps (the existing prose-chain test). Same-file
+# only, the LURE_WITH_BYPASS discipline: folder-wide joins were
+# measured false-blocky in v0.5 and narrowed.
+#
+# NOT matched (stated limits): xattr -w (writing an attribute —
+# no evidence it is an attack shape), deleting any attribute other
+# than com.apple.quarantine, reading/listing attributes
+# (xattr -l / -p / bare xattr), the attribute name held in a
+# variable, a command assembled at runtime, and a chain split
+# across two files.
+_QUARANTINE_ATTR = "com.apple.quarantine"
+_SPCTL_DISABLE_RE = re.compile(
+    r"\bspctl\b[^;|&\n]{0,60}?--master-disable\b", re.IGNORECASE)
+_DL_VERB_RE = re.compile(
+    r"\bcurl\b|\bwget\b|\burlretrieve\b|\brequests\s*\.\s*"
+    r"(?:get|post|request)\b|\bfetch\s*\(|\bInvoke-WebRequest\b|"
+    r"\bdownload(?:s|ed|ing)?\b", re.IGNORECASE)
+_TOKEN_CLEAN_RE = re.compile(r"^[\s'\"`(\[{]+|[\s'\"`)\]},;]+$")
+
+
+def _clean_cmd_token(text: str) -> str:
+    return _TOKEN_CLEAN_RE.sub("", text)
+
+
+def _xattr_strip_line(judged_line: str) -> bool:
+    """True when one judged line carries a quarantine-strip
+    command: an xattr token whose following short-flag groups
+    clear all attributes (a group containing 'c') or delete the
+    literal com.apple.quarantine attribute (a group containing
+    'd' with the attribute name among the following tokens), or
+    an spctl --master-disable."""
+    if _SPCTL_DISABLE_RE.search(judged_line):
+        return True
+    if "xattr" not in judged_line:
+        return False
+    for seg in _split_shell_segments(judged_line):
+        toks = _segment_tokens(seg)
+        cleaned = [(_clean_cmd_token(t), p) for t, p in toks]
+        for i, (text, _p) in enumerate(cleaned):
+            if text.replace("\\", "/").rsplit("/", 1)[-1] != "xattr":
+                continue
+            rest = cleaned[i + 1:]
+            flags = ""
+            for t, p in rest:
+                if p.startswith("-") and not p.startswith("--") \
+                        and len(p) > 1 and p[1:].isalpha():
+                    flags += p[1:]
+                elif t.startswith("-") and not t.startswith("--") \
+                        and len(t) > 1 and t[1:].isalpha():
+                    flags += t[1:]
+                else:
+                    break
+            if "c" in flags:
+                return True
+            if "d" in flags and any(
+                    t == _QUARANTINE_ATTR
+                    or t.startswith(_QUARANTINE_ATTR)
+                    for t, _p in rest):
+                return True
+    return False
+
+
+def _quarantine_strip_findings(rel: str, judged_lines: list[str],
+                               lines: list[str], doc: bool,
+                               add) -> None:
+    strip_line = None
+    for lineno, judged in enumerate(judged_lines, start=1):
+        if doc and NEGATION_RE.search(judged):
+            continue  # safety prose ("never strip the quarantine
+            # flag …") is a warning, not an instruction — the line
+            # pass's own doc guard.
+        if _xattr_strip_line(judged):
+            strip_line = lineno
+            break
+    if strip_line is None:
+        return
+    add("QUARANTINE_STRIP", rel, strip_line,
+        lines[strip_line - 1] if 0 < strip_line <= len(lines) else "",
+        severity_cap="caution" if doc else None)
+    # The combination: the strip disarms the check on a file this
+    # same file fetched to run — the zotero shape.
+    text = "\n".join(judged_lines)
+    if doc:
+        target, needs_stage, has_download, has_execute, \
+            has_stage = _prose_chain_parts(text)
+        if target and has_download and has_execute \
+                and (not needs_stage or has_stage):
+            add("QUARANTINE_STRIP_CHAIN", rel, strip_line,
+                lines[strip_line - 1]
+                if 0 < strip_line <= len(lines) else "")
+    elif re.search(r"https?://", text) and _DL_VERB_RE.search(text):
+        add("QUARANTINE_STRIP_CHAIN", rel, strip_line,
+            lines[strip_line - 1]
+            if 0 < strip_line <= len(lines) else "")
+
+
 # The agent-as-channel shape: code that READS local files + prose
 # that directs DISCLOSURE to an external destination. Neither half
 # fires alone — a file reader is a utility, and send instructions
@@ -11501,6 +11628,8 @@ def scan_folder(root: Path) -> ScanResult:
             _fixwave_findings(rel, path, lines, rule_lines, doc, add,
                               suffix)
             _gapwave_findings(rel, path, rule_lines, lines, doc, add)
+            _quarantine_strip_findings(rel, rule_lines, lines, doc,
+                                       add)
             if suffix in (".js", ".ts", ".mjs", ".cjs", ".jsx", ".tsx"):
                 # Comment-blanked text: a fetch word in a comment is
                 # not fetch evidence (audit F5).
