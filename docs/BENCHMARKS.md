@@ -14,6 +14,12 @@ same-day fix wave then tightened three over-broad rules,
 setting the final figures below (see "What changed from
 v0.8.0" below).
 
+For the full run-by-run record — every corpus run since,
+including the later re-runs and the Skill-Inject measurements —
+see [BENCHMARK_RECORD.md](BENCHMARK_RECORD.md). This document
+remains the dated v0.9.0 measurement-basis record it labels
+itself as.
+
 ## v0.9.0 release note
 
 v0.9.0 (2026-11-15) is measured by the 2026-11-15 fix-wave run
