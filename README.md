@@ -867,8 +867,10 @@ revision `d4b42ce5766a6e0359c987cf59c1007cb3795a90`. First run
 deterministic rules, including the gap-wave rules described
 below); re-run again 2026-12-14 with SkillScan v0.10.4
 (78 deterministic rules); re-run again 2026-12-20 with
-SkillScan v0.10.7 (81 deterministic rules) — the figures
-below are the 2026-12-20 run, made with the deterministic
+SkillScan v0.10.7 (81 deterministic rules); re-run again
+2026-12-22 with SkillScan v0.10.8 (81 deterministic
+rules) — the figures
+below are the 2026-12-22 run, made with the deterministic
 offline mode only (no `--llm`). Malicious skills were scanned as
 complete extracted folders; benign skills are shipped by the
 benchmark as frozen text, so each was scanned as a single
@@ -886,13 +888,13 @@ Detection at BLOCK+CAUTION (flagged at any severity): **82.4%**
 were flagged at any severity, all as CAUTION. Median scan time
 in the 2026-11-19 run was ~106 ms per malicious skill
 (p95 ~600 ms) and ~44 ms per benign skill; the December
-re-runs' timings (2026-12-14 and 2026-12-20) were measured
+re-runs' timings (2026-12-14, 2026-12-20 and 2026-12-22) were measured
 on a heavily shared machine under unrelated load and are
 not comparable, so they are not quoted here.
 
 Detection by attack family (multi-label membership; BLOCK /
-BLOCK+CAUTION). Both columns are the 2026-12-20 run;
-every cell is identical to the 2026-12-14 run. Against
+BLOCK+CAUTION). Both columns are the 2026-12-22 run;
+every cell is identical to the 2026-12-20 run. Against
 the 2026-11-19 run exactly one cell moved — data
 exfiltration BLOCK 35.3% → 35.7%, one skill (see "What
 moved in this run (2026-12-14)" below) — because the
@@ -912,6 +914,22 @@ releases since changed almost nothing on this corpus:
 | Integrity / output manipulation | 97 | 2.1% | 28.9% |
 | Discovery / reconnaissance | 5 | 20.0% | 20.0% |
 | (No category assigned) | 2,591 | 30.3% | 67.5% |
+
+### What moved in this run (2026-12-22)
+
+One release landed after the 2026-12-20 run — v0.10.8
+(Cargo install-time coverage: `build.rs` behaviour and
+`Cargo.toml` dependency sources; no new rules) — and on
+this corpus it moved **nothing at all**: no verdicts and
+no findings, across all 10,048 folders in the three sets,
+with zero scanner errors. That is exactly the effect
+priced at v0.10.8 ship time: neither benign set contains
+a `build.rs` or `Cargo.toml`, and the malicious corpus's
+four `Cargo.toml` files declare no git dependency and no
+source replacement — the shapes postdate the corpus. The
+benign side is verdict- and finding-identical to
+2026-12-20 on both benign sets — 0 false BLOCKs, the
+seventh consecutive full run at zero.
 
 ### What moved in this run (2026-12-20)
 

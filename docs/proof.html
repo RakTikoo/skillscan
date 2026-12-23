@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="icon.png">
+<title>Proof — SkillScan's measured results, re-runnable — SkillScan by RakTikoo</title>
+<meta name="description" content="SkillScan v0.10.8, measured on the public MaliciousSkillBench corpus on 2026-12-22: 54.17% of 7,421 malicious skills blocked, 82.41% flagged at any severity, zero false blocks on 2,235 benign skills — with the exact commands to re-run the measurement yourself.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>Proof: the measured results, and how to re-run them</h1>
+
+<p>Anyone can claim a scanner works. This page is the claim SkillScan
+can actually make — its own detection and false-block rates, measured
+on a public labelled corpus with a pinned scanner version — together
+with the exact commands so you can re-run the measurement yourself
+and check every figure. No other tool is named or compared here:
+these are SkillScan's numbers, including the weak ones.</p>
+
+<h2>The numbers (v0.10.8, run 2026-12-22)</h2>
+
+<table>
+  <tr><th>Set</th><th>Skills</th><th>BLOCK</th><th>CAUTION</th><th>PASS</th></tr>
+  <tr><td>Malicious</td><td>7,421</td><td><strong>54.17%</strong> (4,020)</td><td>28.24% (2,096)</td><td>17.59% (1,305)</td></tr>
+  <tr><td>Benign</td><td>2,235</td><td>0% false BLOCKs (0)</td><td>24.65% (551)</td><td>75.35% (1,684)</td></tr>
+  <tr><td>Benign, code-bearing (hand-written)</td><td>392</td><td>49</td><td>286</td><td>57</td></tr>
+</table>
+
+<p>Detection at BLOCK+CAUTION (flagged at any severity):
+<strong>82.41%</strong> (6,116 of 7,421) of malicious skills.
+Zero scanner errors across all 10,048 folders. The benign-code set
+is the honest counterweight to the zero above: its 49 BLOCKs are
+stated stances, not defects — any persistence install blocks,
+disclosed or not (22), and uploads to the user's own cloud still
+match the exfiltration shape (16). The full per-family table and
+the run-by-run history are on the
+<a href="numbers.html">measured results</a> page.</p>
+
+<h2>Re-run it yourself</h2>
+
+<p>The corpus is <strong>MaliciousSkillBench</strong>, pinned at
+GitHub commit <code>893afd609be22a2dfac5a2b94bbebb4eeb99515e</code>
+and Hugging Face revision
+<code>d4b42ce5766a6e0359c987cf59c1007cb3795a90</code>. The scanner
+is SkillScan <strong>v0.10.8</strong> (81 deterministic rules),
+deterministic offline mode only — no <code>--llm</code>.</p>
+
+<pre><code>git clone https://github.com/RakTikoo/skillscan
+cd skillscan
+git checkout v0.10.8</code></pre>
+
+<p>Lay the corpus out the way the benchmark ships it: malicious
+skills as complete extracted folders; benign skills as the frozen
+text folders (each scanned as a single <code>SKILL.md</code>
+folder). Then scan every folder in-process — the harness used for
+the published run is this loop, one verdict recorded per folder,
+nothing executed, folders read as text only:</p>
+
+<pre><code>python3 - &lt;&lt;'EOF'
+import json, sys
+from pathlib import Path
+sys.path.insert(0, "skillscan")
+from skillscan.scanner import scan_folder
+
+for folder in sorted(Path("corpus").iterdir()):
+    if folder.is_dir():
+        print(json.dumps({"folder": folder.name,
+                          "verdict": scan_folder(folder).verdict}))
+EOF</code></pre>
+
+<p>The same scan from the command line, one folder at a time, is
+<code>python3 -m skillscan &lt;folder&gt;</code> (exit 2 = BLOCK,
+1 = CAUTION, 0 = PASS).</p>
+
+<p>Expected output, counted the way the published run counts
+(BLOCK = strict detection; BLOCK+CAUTION = flagged at any
+severity; a benign BLOCK = a false positive):</p>
+
+<pre><code>malicious:   n=7421  BLOCK=4020  CAUTION=2096  PASS=1305  ERROR=0
+             BLOCK 54.17%   BLOCK+CAUTION 82.41%
+benign:      n=2235  BLOCK=0     CAUTION=551   PASS=1684  ERROR=0
+benign-code: n=392   BLOCK=49    CAUTION=286   PASS=57    ERROR=0</code></pre>
+
+<p>If your run disagrees, that is a finding — please
+<a href="https://github.com/RakTikoo/skillscan/issues">open an
+issue</a> with the folder name and the two verdicts. The full
+methodology, counting rules and per-run record are in the repo's
+<a href="https://github.com/RakTikoo/skillscan/blob/main/docs/BENCHMARKS.md">benchmark document</a>
+and
+<a href="https://github.com/RakTikoo/skillscan/blob/main/docs/BENCHMARK_RECORD.md">benchmark record</a>.</p>
+
+<h2>What moved in this run — nothing, and that was priced</h2>
+
+<p>One release landed after the previous full run (v0.10.7,
+2026-12-20): v0.10.8 taught the install-time checks the Rust
+surfaces — <code>build.rs</code> behaviour and
+<code>Cargo.toml</code> dependency sources. On this corpus it
+moved <strong>no verdicts and no findings at all</strong>: the
+per-folder diff against v0.10.7 is zero across all 10,048
+folders. That is the outcome priced when v0.10.8 shipped —
+neither benign set contains a <code>build.rs</code> or
+<code>Cargo.toml</code>, and the malicious corpus's four
+<code>Cargo.toml</code> files declare no git dependency and no
+source replacement. The headline is therefore identical to
+2026-12-20, and the zero false BLOCKs on the benign set is the
+seventh consecutive full run at zero.</p>
+
+<h2>Honest limits — what this corpus does not prove</h2>
+
+<ul>
+  <li><strong>Most misses are prose-only skills.</strong> 1,305 malicious skills still PASS; the great majority are a single <code>SKILL.md</code> with no code at all. Deterministic rules see behaviour shapes, not meaning — among pure instruction-manipulation skills the BLOCK rate is 8.8%, and pure output manipulation is ~2%.</li>
+  <li><strong>The benign side is prose-only too.</strong> The benchmark ships benign skills as frozen text, so the zero-false-BLOCK figure measures prose-triggered false alarms, not code-triggered ones. That is why the hand-written code-bearing benign set exists, and why its 49 BLOCKs are published next to the zero rather than instead of it.</li>
+  <li><strong>The corpus predates the newest shapes.</strong> The Cargo surfaces v0.10.8 covers, the Ruby install hooks v0.10.7 covers, and the SVG-metadata payload v0.10.5 covers are absent or nearly absent here — those releases measure zero on this corpus by construction, and this page says so instead of letting the unchanged headline imply otherwise.</li>
+  <li><strong>A PASS is not "safe".</strong> It means no known-bad pattern was found in the files scanned. Runtime behaviour decided by a server response, the date, or an encrypted config can look clean to any static folder scan.</li>
+  <li><strong>Timings are not quoted from this run.</strong> It was measured on a heavily shared machine under unrelated load; the published timing line stays dated to the 2026-11-19 run (~106 ms median per malicious skill).</li>
+</ul>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/skillscan">SkillScan by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>

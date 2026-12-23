@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" href="icon.png">
 <title>Measured results — SkillScan by RakTikoo</title>
-<meta name="description" content="SkillScan's own measured detection and false-block rates on the public MaliciousSkillBench corpus, run 2026-12-20: 54.17% of malicious skills blocked (4,020 of 7,421), zero false blocks on 2,235 benign skills — and the misses, published alongside.">
+<meta name="description" content="SkillScan's own measured detection and false-block rates on the public MaliciousSkillBench corpus, run 2026-12-22: 54.17% of malicious skills blocked (4,020 of 7,421), zero false blocks on 2,235 benign skills — and the misses, published alongside.">
 <style>
   body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
   h1 { font-size: 1.7rem; line-height: 1.25; }
@@ -34,8 +34,9 @@ methodology, counting rules and caveats are in the repo's
 <p>The corpus is <strong>MaliciousSkillBench</strong> — 9,740 labelled
 skills: 7,505 malicious, 2,235 benign. First run 2026-11-11 with
 SkillScan v0.6.0; re-run 2026-11-19 (76 deterministic rules); re-run
-again <strong>2026-12-20</strong> with SkillScan v0.10.7
-(81 deterministic rules) — the figures below are the 2026-12-20 run,
+2026-12-20 (v0.10.7) and again <strong>2026-12-22</strong> with
+SkillScan v0.10.8
+(81 deterministic rules) — the figures below are the 2026-12-22 run,
 made with the deterministic offline mode only (no <code>--llm</code>).
 Malicious skills were scanned as complete extracted folders; benign
 skills are shipped by the benchmark as frozen text, so each was scanned
@@ -52,14 +53,15 @@ were read as text only.</p>
 (6,116 of 7,421) of malicious skills; 24.7% of benign skills were flagged
 at any severity, all as CAUTION. Median scan time in the 2026-11-19 run
 was ~106 ms per malicious skill (p95 ~600 ms) and ~44 ms per benign
-skill; the December re-runs' timings (2026-12-14 and 2026-12-20)
+skill; the December re-runs' timings (2026-12-14, 2026-12-20 and
+2026-12-22)
 were measured on a heavily shared machine under unrelated load and
 are not comparable, so they are not quoted here.</p>
 
 <h2>Detection by attack family</h2>
 
-<p>Multi-label membership; BLOCK / BLOCK+CAUTION, from the 2026-12-20 run;
-every cell is identical to the 2026-12-14 run. Against 2026-11-19
+<p>Multi-label membership; BLOCK / BLOCK+CAUTION, from the 2026-12-22 run;
+every cell is identical to the 2026-12-20 run. Against 2026-11-19
 exactly one cell moved (data exfiltration BLOCK 35.3% → 35.7% — one
 skill). The weak families are left in:</p>
 
@@ -78,6 +80,25 @@ skill). The weak families are left in:</p>
   <tr><td>Discovery / reconnaissance</td><td>5</td><td>20.0%</td><td>20.0%</td></tr>
   <tr><td>(No category assigned)</td><td>2,591</td><td>30.3%</td><td>67.5%</td></tr>
 </table>
+
+<h2>What moved in the 2026-12-22 run</h2>
+
+<p>One release landed after the 2026-12-20 run — v0.10.8 (Cargo
+install-time coverage: <code>build.rs</code> behaviour and
+<code>Cargo.toml</code> dependency sources; no new rules) — and on
+this corpus it moved <strong>nothing at all</strong>: the per-folder
+diff against v0.10.7 is zero verdict transitions and zero finding
+changes across all 10,048 folders, with zero scanner errors. That
+is exactly the effect priced at v0.10.8 ship time: neither benign
+set contains a <code>build.rs</code> or <code>Cargo.toml</code>,
+and the malicious corpus's four <code>Cargo.toml</code> files
+declare no git dependency and no source replacement — the shapes
+postdate the corpus. The headline is unchanged (BLOCK 4,020,
+BLOCK+CAUTION 82.41%), and the benign side is verdict- and
+finding-identical on both benign sets — 0 false BLOCKs, the
+seventh consecutive full run at zero. The full record of this run
+is §11 of the repo's benchmark record; the re-runnable version of
+this page is the <a href="proof.html">proof page</a>.</p>
 
 <h2>What moved in the 2026-12-20 run</h2>
 

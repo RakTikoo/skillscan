@@ -707,6 +707,46 @@ direction opposite to the guess.
 
 ---
 
+## 11. v0.10.8 re-run (2026-12-22) — one release on; nothing moves
+
+Scanner: SkillScan **v0.10.8** (81 deterministic rules),
+deterministic offline mode only. Identical harness and counting
+to §8; the analysis was first validated by reproducing §8's
+figures exactly from its raw results. Merge verified: **7,421
+unique benchmark ids, 0 missing, 0 extra, 0 verdict conflicts, 0
+scanner errors** across all three sets (10,048 folders). Corpus
+pins unchanged.
+
+### Headline — no verdict moved; no finding changed
+
+| Set | n | BLOCK | CAUTION | PASS | BLOCK rate | B+C rate |
+|---|---|---|---|---|---|---|
+| Malicious | 7,421 | 4,020 → **4,020** | 2,096 → **2,096** | 1,305 → **1,305** | 54.17% → **54.17%** | 82.41% → **82.41%** |
+| Benign (text) | 2,235 | 0 → **0** | 551 → **551** | 1,684 → **1,684** | — | — |
+| Benign-code | 392 | 49 → **49** | 286 → **286** | 57 → **57** | — | — |
+
+- **False-positive rate (BLOCK on benign): 0.0%** (0 of 2,235) —
+  held for the seventh consecutive full run.
+- Per-skill diff vs §8: **zero verdict transitions and zero
+  rule-set or severity changes** in 10,048 skills — the first
+  re-run in this record with no finding-level movement at all.
+  Every family cell (membership basis) is identical to §8's
+  table.
+
+### What the one release did here
+
+| Change | Corpus effect |
+|---|---|
+| v0.10.8 Cargo install-time coverage (`build.rs` behaviour pass; `Cargo.toml` git-dependency / source-replacement → DEPENDENCY_SOURCE; no new rules) | **0 fires** — neither benign set contains any `build.rs` or `Cargo.toml`, and the malicious corpus contains four `Cargo.toml` files (no git source, no source replacement) and no `build.rs` (proven at ship, exhaustive grep) |
+
+The delta matches the ship-time pricing in the v0.10.8 changelog
+exactly; there is no unexplained movement. Timing note as in §8:
+this run's timings are environment artefacts from a loaded shared
+machine; the published timing line stays dated to the 2026-11-19
+run.
+
+---
+
 ## Reproduction
 
 - Corpora are named and pinned above (MSB commit + HF revision;
