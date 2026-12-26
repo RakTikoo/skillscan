@@ -21,7 +21,7 @@ findings on top — it can never remove or change them; see
 SkillScan is free and open source (MIT). There is no hosted tier and no
 paid version — the whole tool lives in this repository.
 
-**Install in one step:** `pip install git+https://github.com/RakTikoo/skillscan`
+**Install in one step:** `pip install skillscan-vet`
 (Python 3.10+, zero dependencies), then run `skillscan <folder>`.
 Full options are under [Install / usage](#install--usage).
 
@@ -66,15 +66,17 @@ VERDICT: BLOCK
 ## Install / usage
 
 Pure Python 3 standard library, no dependencies. Install it as a
-command with pip, straight from GitHub:
+command with pip:
 
 ```bash
-pip install git+https://github.com/RakTikoo/skillscan
+pip install skillscan-vet
 skillscan <path-to-skill-folder>
 ```
 
-(Please use the GitHub route: the `skillscan` name on PyPI belongs to
-a different tool by another author.)
+From source: `pip install git+https://github.com/RakTikoo/skillscan`
+
+(The package is published on PyPI as `skillscan-vet`: the plain
+`skillscan` name on PyPI belongs to a different tool by another author.)
 
 With pipx (isolated) or uv:
 

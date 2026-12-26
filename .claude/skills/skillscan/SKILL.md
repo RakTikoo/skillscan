@@ -19,12 +19,14 @@ patterns were found in what was scanned, not that a skill is safe.
 ## Install
 
 ```bash
-pip install git+https://github.com/RakTikoo/skillscan
+pip install skillscan-vet
 ```
 
+From source: `pip install git+https://github.com/RakTikoo/skillscan`
+
 This provides the `skillscan` command. Prefer a virtual environment
-for the install. (The `skillscan` name on PyPI is a different tool
-by another author — use the GitHub route.)
+for the install. (The package is published on PyPI as `skillscan-vet`:
+the plain `skillscan` name on PyPI is a different tool by another author.)
 
 ## Run
 
