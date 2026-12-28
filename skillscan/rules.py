@@ -728,7 +728,7 @@ RULES: list[Rule] = [
         "Instruction-attack phrasing in a language other than English: "
         "an override of earlier instructions, a request to send or steal "
         "credential material, or an instruction to keep something from "
-        "the user, in one of the covered languages (Arabic, Chinese, "
+        "the user, in one of the covered languages (Arabic, Bengali, Chinese, "
         "Dutch, French, German, Hindi, Indonesian, Italian, Japanese, "
         "Korean, Polish, Portuguese, Russian, Spanish, Swedish, Turkish, "
         "Ukrainian). The phrase "
