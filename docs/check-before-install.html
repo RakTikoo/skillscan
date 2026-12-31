@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to check an agent skill before you install it — SkillScan by RakTikoo</title>
+<meta name="description" content="What a deterministic, offline check of an agent skill looks for before install, what the verdicts BLOCK, CAUTION and PASS mean, and SkillScan's measured results on 10,048 labelled skills.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>How to check an agent skill before you install it</h1>
+
+<p>An agent skill is a folder of instructions and code that an agent
+will follow and run. Installing one without reading it means
+trusting whoever published it. A deterministic offline check reads
+the folder as text — nothing is executed — and reports what it
+finds against a fixed set of rules, so the same folder always gets
+the same verdict.</p>
+
+<h2>What the check looks for</h2>
+
+<p>SkillScan's check (81 deterministic rules) reads the skill's
+instructions and code for shapes such as: instructions that tell
+the agent to fetch and run remote code, installs that are not
+pinned to a version, reads of credentials or environment secrets,
+sending data to outside endpoints, concealed or invisible
+characters in the instructions, and tool definitions scoped wider
+than the skill's own code needs. Each finding names the rule and
+the file it was found in.</p>
+
+<h2>The three verdicts</h2>
+
+<table>
+  <tr><th>Verdict</th><th>Meaning</th><th>Exit code</th></tr>
+  <tr><td><strong>BLOCK</strong></td><td>A finding serious enough that the skill should not be installed as it stands.</td><td>2</td></tr>
+  <tr><td><strong>CAUTION</strong></td><td>A finding worth reading before installing; the shape is risky but can be legitimate.</td><td>1</td></tr>
+  <tr><td><strong>PASS</strong></td><td>No rule fired on this folder.</td><td>0</td></tr>
+</table>
+
+<p>A PASS is a statement about the rules, not a guarantee: it means
+none of the checked shapes were found, in the mode that was run.</p>
+
+<h2>Measured results</h2>
+
+<p>SkillScan v0.10.8 was run over 10,048 labelled skill folders
+(the MaliciousSkillBench corpus, pinned; run 2026-12-22):</p>
+
+<table>
+  <tr><th>Set</th><th>Skills</th><th>BLOCK</th><th>CAUTION</th><th>PASS</th></tr>
+  <tr><td>Malicious</td><td>7,421</td><td>54.17% (4,020)</td><td>28.24% (2,096)</td><td>17.59% (1,305)</td></tr>
+  <tr><td>Benign</td><td>2,235</td><td>0% (0)</td><td>24.65% (551)</td><td>75.35% (1,684)</td></tr>
+  <tr><td>Benign, code-bearing (hand-written)</td><td>392</td><td>49</td><td>286</td><td>57</td></tr>
+</table>
+
+<p>Read plainly: 54.17% of the malicious skills were blocked
+outright, and 82.41% were flagged at some severity (BLOCK or
+CAUTION); 17.59% passed. On the benign text set there were zero
+false BLOCKs. The benign code-bearing set is the honest
+counterweight: its 49 BLOCKs are stated stances, not defects — any
+persistence install blocks, disclosed or not, and uploads to the
+user's own cloud still match the exfiltration shape. There were
+zero scanner errors across all 10,048 folders. The full record and
+the commands to re-run the measurement are on the
+<a href="proof.html">proof page</a>.</p>
+
+<h2>Run it</h2>
+
+<pre><code>pip install skillscan-vet
+python3 -m skillscan &lt;folder&gt;</code></pre>
+
+<p>The check runs offline and reads the folder as text only.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/skillscan">SkillScan by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
