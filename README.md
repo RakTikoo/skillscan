@@ -29,6 +29,8 @@ Full options are under [Install / usage](#install--usage).
 
 **Measured results, method, and limits:** https://raktikoo.github.io/skillscan/proof.html — what it catches on a public corpus of malicious and benign skills, and what it misses.
 
+**Web page:** https://raktikoo.github.io/tools/skillscan/
+
 **First contribution?** Start with a [good first issue](https://github.com/RakTikoo/skillscan/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 ## What does a scan look like?
