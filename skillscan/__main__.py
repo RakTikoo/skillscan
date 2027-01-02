@@ -512,6 +512,8 @@ def render_html(result: ScanResult, review=None, combined: str | None = None,
                    f"{combined or result.verdict}</strong> "
                    f"(source: {source})</p>")
     out.append(f"<p>{CORPUS_PIN_LINE}</p>")
+    out.append('<p>Checked by <a href="https://raktikoo.github.io/tools/skillscan/">'
+               "SkillScan</a></p>")
     out.append("<p>SkillScan is free and open source (MIT): "
                "https://github.com/RakTikoo/skillscan</p>")
     out.append("</body></html>")

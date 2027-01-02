@@ -57,6 +57,15 @@ runs:
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         echo "SkillScan verdict: $verdict (exit $code)"
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          {
+            echo "## SkillScan: $verdict"
+            echo ""
+            echo "Scanned \`$SCAN_PATH\` — verdict **$verdict** (exit code $code)."
+            echo ""
+            echo "Checked by [SkillScan](https://raktikoo.github.io/tools/skillscan/)"
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
         fail_on_block=$(printf '%s' "$FAIL_ON_BLOCK" | tr '[:upper:]' '[:lower:]')
         if [ "$code" -eq 1 ]; then
           echo "::warning::SkillScan verdict is CAUTION — read the findings before merging."

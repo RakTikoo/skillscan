@@ -576,6 +576,19 @@ See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) for the full guide:
 - **Pre-install hook** — [`hooks/pre-install-scan.sh`](hooks/pre-install-scan.sh)
   scans a folder before install and exits with the scanner's code, so
   installer wrappers can gate on it.
+- **MCP server** — the package installs a `skillscan-mcp` command
+  (stdio, standard library only) exposing one `scan_skill` tool over
+  the same scanner, so an MCP client can ask for a verdict before
+  installing a skill. Verified with a real MCP client on 2027-01-01
+  (BLOCK / CAUTION / PASS fixtures returned the CLI's verdicts). Note:
+  the MCP Registry entry `io.github.RakTikoo/skillscan` still serves
+  0.10.9 pointing at the plain CLI, which does not speak MCP; the
+  corrected [`server.json`](server.json) in this repo points at
+  `skillscan-mcp` and takes effect on the next release and registry
+  re-publish. The GitHub Action above was likewise verified
+  end-to-end on 2027-01-01 in
+  [RakTikoo/skillscan-gate-test](https://github.com/RakTikoo/skillscan-gate-test).
+  Details and limits: [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md).
 
 ## Rules
 
