@@ -1,5 +1,5 @@
 """CLI entry point: python3 -m skillscan <folder-or-github-url>
-                   [--format text|json|md|sarif] [--llm]
+                   [--format text|json|md|sarif|html] [--llm]
 
 Two modes, clearly demarcated. OFFLINE (default): the deterministic
 scanner only — no network, same folder always gets the same verdict.
@@ -16,6 +16,7 @@ scanner could not run at all — deliberately distinct from BLOCK).
 from __future__ import annotations
 
 import argparse
+import html as _html
 import json
 import os
 import re
@@ -23,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -338,6 +340,185 @@ def render_md(result: ScanResult, review=None, combined: str | None = None,
 
 
 # ---------------------------------------------------------------------------
+# HTML output: one self-contained, shareable report page (the
+# blueprintcheck pattern) — verdict, every finding in plain words,
+# the artefact checked, the date, and the tool/version that produced
+# it, in a single file a user can hand to the next person.
+# ---------------------------------------------------------------------------
+
+# The corpus-pin line, exactly as the proof page (docs/proof.html)
+# states it: the public corpus this scanner's published numbers were
+# measured on, pinned so anyone can re-run the measurement.
+CORPUS_PIN_LINE = (
+    "Measured on the MaliciousSkillBench corpus, pinned at GitHub "
+    "commit 893afd609be22a2dfac5a2b94bbebb4eeb99515e and Hugging Face "
+    "revision d4b42ce5766a6e0359c987cf59c1007cb3795a90 "
+    "(see the proof page in the SkillScan repository).")
+
+
+def _esc(text) -> str:
+    return _html.escape(_clean(str(text)), quote=True)
+
+
+def _display_target(target: str) -> str:
+    if target.startswith(("http://", "https://")):
+        return target
+    return Path(target).name or target
+
+
+def render_html(result: ScanResult, review=None, combined: str | None = None,
+                source: str = "offline") -> str:
+    verdict_label = "VERDICT" if review is None else "VERDICT (offline)"
+    when = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    verdict_class = result.verdict.lower()
+    out = [
+        "<!DOCTYPE html>",
+        '<html lang="en"><head><meta charset="utf-8">',
+        f"<title>SkillScan report — {result.verdict}</title>",
+        "<style>body{font:15px/1.55 -apple-system,'Segoe UI',Roboto,"
+        "Helvetica,Arial,sans-serif;max-width:820px;margin:24px auto;"
+        "padding:0 16px;color:#1c2733}"
+        "table{border-collapse:collapse;width:100%}"
+        "td,th{border:1px solid #d4dde4;padding:6px 8px;text-align:left;"
+        "vertical-align:top}"
+        "code{font-family:ui-monospace,Menlo,Consolas,monospace;"
+        "font-size:13px}"
+        ".pass{color:#1d7a3a}.caution{color:#9a6a00}.block{color:#b3261e}"
+        "</style></head><body>",
+        "<h1>SkillScan report</h1>",
+        f"<p><strong>{verdict_label}: "
+        f'<span class="{verdict_class}">{result.verdict}</span></strong></p>',
+        # Shareable page: name the artefact by its folder name (or
+        # the full URL for a GitHub scan) — never a full local path.
+        f"<p>Artefact checked: <code>{_esc(_display_target(result.target))}</code></p>",
+        f"<p>Produced {when} by SkillScan {__version__} "
+        "(deterministic offline scan, unless an LLM review section "
+        "below says otherwise). This file is self-contained: the "
+        "verdict, the findings, and what was checked.</p>",
+        f"<p>Scanned {result.scanned_files} file(s); skipped "
+        f"{len(result.skipped)}.</p>",
+    ]
+    if result.skipped:
+        out.append("<ul>")
+        for s in result.skipped:
+            flag = " — NOT covered by this verdict" if s.suspicious else ""
+            out.append(f"<li>skipped: <code>{_esc(s.file)}</code> "
+                       f"({_esc(s.reason)}){flag}</li>")
+        out.append("</ul>")
+    out.append("<h2>Findings</h2>")
+    if result.findings:
+        out.append("<table><tr><th>Severity</th><th>Rule</th>"
+                   "<th>Location</th><th>Count</th><th>Reason</th>"
+                   "<th>Evidence</th></tr>")
+        for f in result.findings:
+            out.append(
+                f"<tr><td>{f.severity.upper()}</td><td>{_esc(f.rule)}</td>"
+                f"<td><code>{_esc(f.file)}:{f.line}</code></td>"
+                f"<td>{f.count}</td><td>{_esc(f.reason)}</td>"
+                f"<td><code>{_esc(f.evidence)}</code></td></tr>")
+        out.append("</table>")
+    elif not result.excepted:
+        out.append("<p>No known-bad patterns found.</p>")
+    if result.claims:
+        out.append("<h2>Says vs does</h2>")
+        out.append("<p>Claims the skill makes about itself in SKILL.md, "
+                   "checked against the scan:</p><ul>")
+        for chk in result.claims:
+            c = chk.claim
+            if chk.status == "contradicted":
+                by = ", ".join(
+                    f"{h['rule']} ({_esc(h['file'])}:{h['line']})"
+                    + (" (excepted)" if h.get("excepted") else "")
+                    for h in chk.contradicted_by)
+                out.append(
+                    f"<li><strong>CONTRADICTED</strong> — says: "
+                    f"{_esc(c.says)} (<code>{_esc(c.file)}:{c.line}</code>): "
+                    f"&ldquo;{_esc(c.quote)}&rdquo; — but the scan found: "
+                    f"{by}</li>")
+            else:
+                out.append(
+                    f"<li>matches — says: {_esc(c.says)} "
+                    f"(<code>{_esc(c.file)}:{c.line}</code>): "
+                    f"&ldquo;{_esc(c.quote)}&rdquo;</li>")
+        out.append("</ul>")
+    if result.excepted:
+        out.append(f"<h2>Excepted findings ({len(result.excepted)})</h2>")
+        out.append("<p>Set aside by the exceptions file; not counted "
+                   "in the verdict.</p><ul>")
+        for e in result.excepted:
+            f = e.finding
+            item = (f"<li><strong>{f.severity.upper()}</strong> "
+                    f"{_esc(f.rule)} — <code>{_esc(f.file)}:{f.line}</code> "
+                    f"(x{f.count}) — {_esc(f.reason)} — excepted because: "
+                    f"{_esc(e.reason)} (expires {_esc(e.expires)})")
+            if f.evidence:
+                item += f" — evidence: <code>{_esc(f.evidence)}</code>"
+            out.append(item + "</li>")
+        out.append("</ul>")
+    if result.exception_notes:
+        out.append("<h2>Exception notes</h2><ul>")
+        for note in result.exception_notes:
+            out.append(f"<li>{_esc(note)}</li>")
+        out.append("</ul>")
+    if review is not None:
+        out.append("<h2>LLM review</h2>")
+        out.append(
+            f"<p>Model: <code>{_esc(review.model)}</code> via "
+            f"<code>{_esc(review.base_url)}</code> — "
+            "<strong>non-deterministic</strong> second opinion on the "
+            "skill's prose. It can only add findings; it can never "
+            "clear or change the offline verdict or any finding "
+            "above.</p>")
+        if review.status == "unavailable":
+            out.append(f"<p>Status: <strong>UNAVAILABLE</strong> — "
+                       f"{_esc(review.error)}</p>"
+                       "<p>The offline verdict stands on its own.</p>")
+        else:
+            out.append(
+                f"<p>Status: <strong>{_esc(review.status)}</strong> — "
+                f"reviewed {review.files_reviewed} of "
+                f"{review.files_total} prose file(s), "
+                f"{review.chunks_reviewed} of {review.chunks_total} "
+                "chunk(s).</p>")
+            if review.notes or review.unreviewed or review.dropped:
+                out.append("<ul>")
+                for note in review.notes:
+                    out.append(f"<li>Note: {_esc(note)}</li>")
+                for u in review.unreviewed:
+                    out.append(f"<li>Not reviewed: "
+                               f"<code>{_esc(u['file'])}</code> "
+                               f"({_esc(u['reason'])})</li>")
+                if review.dropped:
+                    out.append(
+                        f"<li>Dropped {review.dropped} steering "
+                        "claim(s) whose evidence quote was not in "
+                        "the text sent.</li>")
+                out.append("</ul>")
+            if review.findings:
+                out.append("<table><tr><th>Severity</th><th>Rule</th>"
+                           "<th>Location</th><th>Reason</th>"
+                           "<th>Evidence</th></tr>")
+                for f in review.findings:
+                    out.append(
+                        f"<tr><td>{f.severity.upper()}</td>"
+                        f"<td>{_esc(f.rule)}</td>"
+                        f"<td><code>{_esc(f.file)}:{f.line}</code></td>"
+                        f"<td>{_esc(f.reason)}</td>"
+                        f"<td><code>{_esc(f.evidence)}</code></td></tr>")
+                out.append("</table>")
+            else:
+                out.append(f"<p>{_esc(_no_steering_line(review))}</p>")
+        out.append(f"<p><strong>COMBINED VERDICT: "
+                   f"{combined or result.verdict}</strong> "
+                   f"(source: {source})</p>")
+    out.append(f"<p>{CORPUS_PIN_LINE}</p>")
+    out.append("<p>SkillScan is free and open source (MIT): "
+               "https://github.com/RakTikoo/skillscan</p>")
+    out.append("</body></html>")
+    return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------------------
 # SARIF 2.1.0 output (for GitHub code scanning, IDEs, other toolchains)
 # ---------------------------------------------------------------------------
 
@@ -588,6 +769,8 @@ def _emit(result: ScanResult, fmt: str, review=None,
         print(json.dumps(data, indent=2))
     elif fmt == "md":
         print(render_md(result, review, combined, source))
+    elif fmt == "html":
+        print(render_html(result, review, combined, source))
     elif fmt == "sarif":
         print(render_sarif(result, review, combined, source))
     else:
@@ -604,7 +787,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Path to the skill / MCP server folder to scan, or an "
              "https://github.com/<owner>/<repo> URL to clone and scan")
     parser.add_argument(
-        "--format", choices=["text", "json", "md", "sarif"], default="text",
+        "--format", choices=["text", "json", "md", "sarif", "html"], default="text",
         help="Report format (default: text)",
     )
     parser.add_argument(

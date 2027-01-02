@@ -104,6 +104,30 @@ def main() -> int:
             print(f"PASS {rel}: verdict={got_verdict} exit={proc.returncode} "
                   f"findings={len(report['findings'])}")
 
+    # HTML format: one self-contained shareable report page carrying
+    # the verdict, the findings, the corpus-pin line and the version.
+    proc = subprocess.run(
+        [sys.executable, "-m", "skillscan", "samples/bad/ssh-stealer",
+         "--format", "html"],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    page = proc.stdout
+    html_problems = []
+    if proc.returncode != 2:
+        html_problems.append(f"exit code {proc.returncode} != 2")
+    for needle in ("<!DOCTYPE html>", "VERDICT:", "BLOCK",
+                   "SSH_CREDENTIAL_READ", "MaliciousSkillBench",
+                   "893afd609be22a2dfac5a2b94bbebb4eeb99515e"):
+        if needle not in page:
+            html_problems.append(f"missing {needle!r}")
+    if str(ROOT) in page:
+        html_problems.append("page leaks the absolute checkout path")
+    if html_problems:
+        print("FAIL html format: " + "; ".join(html_problems))
+        failures += 1
+    else:
+        print("PASS html format: self-contained report page")
+
     if failures:
         print(f"\n{failures} sample(s) FAILED")
         return 1

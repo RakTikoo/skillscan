@@ -120,6 +120,7 @@ python3 -m skillscan <path-to-skill-folder>              # text report
 python3 -m skillscan <path-to-skill-folder> --format md   # Markdown report
 python3 -m skillscan <path-to-skill-folder> --format json # machine-readable
 python3 -m skillscan <path-to-skill-folder> --format sarif # SARIF 2.1.0 (toolchains)
+python3 -m skillscan <path-to-skill-folder> --format html  # one self-contained HTML report page to hand to someone
 python3 -m skillscan https://github.com/<owner>/<repo>   # clone + scan a repo
 python3 skillscan.py <path-to-skill-folder>               # shim, same thing
 python3 -m skillscan <path-to-skill-folder> --llm         # + optional LLM review (see Modes)
