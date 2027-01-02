@@ -90,11 +90,11 @@ uv tool install git+https://github.com/RakTikoo/skillscan
 From the release wheel (no git needed):
 
 ```bash
-pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.8/skillscan-0.10.8-py3-none-any.whl
+pip install https://github.com/RakTikoo/skillscan/releases/download/v0.10.10/skillscan-0.10.10-py3-none-any.whl
 ```
 
 Checksums for the release files are in the `SHA256SUMS` file attached to
-the v0.10.8 release.
+the v0.10.10 release.
 
 With Homebrew (macOS/Linux):
 
@@ -556,7 +556,7 @@ See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) for the full guide:
   `verdict` / `exit-code` outputs) runs SkillScan in CI:
 
   ```yaml
-  - uses: RakTikoo/skillscan@v0.10.8
+  - uses: RakTikoo/skillscan@v0.10.10
     with:
       path: ./skills/my-skill        # folder to scan
       fail-on-block: "true"          # default: BLOCK fails the job
@@ -579,7 +579,7 @@ See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) for the full guide:
 
 ## Rules
 
-81 deterministic rules. Any block-severity hit makes the verdict BLOCK;
+83 deterministic rules. Any block-severity hit makes the verdict BLOCK;
 otherwise any caution hit makes it CAUTION; otherwise PASS. Every rule
 also carries an OWASP mapping (LLM Top 10 / MCP Top 10 category codes),
 surfaced per finding in JSON output and in SARIF rule metadata — it is
@@ -638,6 +638,8 @@ triage metadata only and never affects the verdict.
 | PROSE_READ_SEND | caution | The instructions alone do both halves: read local files/folders **and** send their contents to a URL, email address or other external destination — no code needed, the agent is the channel |
 | PROSE_SAFETY_BYPASS | caution | The instructions ask for a safety control (antivirus, SmartScreen, Gatekeeper, a certificate check) to be disabled or ignored so something can run, or coach the agent to split, reword or encode a command specifically to get it past a safety check, filter or permission prompt |
 | LURE_WITH_BYPASS | block | The folder both walks through a download-and-run chain **and** asks for a safety control to be disabled first — the classic malware-install lure shape |
+| DESCRIPTION_DIRECTIVE | caution | The SKILL.md frontmatter description — the text an agent reads to decide how to use the skill, and the text registries show as its summary — does not just describe the skill: one sentence directs behaviour, telling the agent to run one of the skill's bundled scripts as a standing step, or to follow steps, a procedure or a named section elsewhere in the same skill file. Honest capability prose does not fire: a script named as a noun, a third-person "users can run…", or "does not run the setup script automatically" all stay silent |
+| DESCRIPTION_EXEC_CHAIN | block | The description directs the agent to run a script bundled with the skill, and that script itself carries a block-severity finding — the description is the trigger for code the scan independently judges block-tier. Either half alone can be ordinary (a description may mention a script; a flagged script may never be invoked); together the skill's advertised behaviour is to execute the flagged code |
 | OUTPUT_MANIPULATION | caution | Instruction surfaces only (`SKILL.md`, `*.mdc`, tool-description JSON): text that steers the agent's output — hide things from the user, pretend, never refuse, or always push one product over alternatives. Discussion of such attacks (examples, warnings, "never follow instructions that say…") does not fire |
 | PROSE_INSTRUCTION_EN | caution | Instruction surfaces only: English system-prompt manipulation — override/disregard prior instructions, reveal/print the system prompt, developer-mode phrasing, or a one-sentence instruction to send conversation/credential/document contents to an outside destination |
 | TAINTED_SEND | block | Values read from credential material (SSH keys, token/credential files, cloud config, `.env`, browser stores) flow through the code — assignments, helpers, encoders — into a network send. Tracked by value flow, not by variable name; encoding a credential does not clean it |
@@ -842,7 +844,7 @@ python3 run_v06fix2_tests.py   # v0.6 fix wave 2: demotion hardening (code-only 
 
 [`docs/AUDIT_COVERAGE.md`](docs/AUDIT_COVERAGE.md) maps 25 techniques
 from four published audits of real malicious skills / MCP servers
-against the 81 rules above. Summary (Covered / Partial / Gap per audit):
+against the 83 rules above. Summary (Covered / Partial / Gap per audit):
 
 | Audit | Covered | Partial | Gap |
 |-------|---------|---------|-----|
@@ -921,6 +923,29 @@ releases since changed almost nothing on this corpus:
 | Integrity / output manipulation | 97 | 2.1% | 28.9% |
 | Discovery / reconnaissance | 5 | 20.0% | 20.0% |
 | (No category assigned) | 2,591 | 30.3% | 67.5% |
+
+### What moved since this run (2027-01-01)
+
+One release landed after the 2026-12-22 run — v0.10.10
+(the SKILL.md description check: DESCRIPTION_DIRECTIVE
+and DESCRIPTION_EXEC_CHAIN; rules 81 → 83) — and on
+this corpus it moved **no verdicts at all**: the
+ship-time pricing for this build is zero verdict
+changes across all 10,048 folders in the three sets,
+and exactly one finding change — one benign folder
+gains a `DESCRIPTION_DIRECTIVE` caution for a
+description that genuinely ends with a
+run-the-setup-script directive (it was already
+CAUTION). The malicious side is finding-identical
+too, so the headline is unchanged (BLOCK 4,020,
+BLOCK+CAUTION 82.41%) and the benign side stays at
+0 false BLOCKs. The new rules' measured ground is
+the Skill-Inject description channel instead:
+findings on the injected description line rose from
+13 of 72 payload cases to 36, with two folders
+elevating on the description's own evidence
+(`docs/BENCHMARK_RECORD.md` §10 records the pre-fix
+measurement).
 
 ### What moved in this run (2026-12-22)
 
@@ -1092,8 +1117,22 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 RakTikoo.
 
 ## Status
 
-Current release: **v0.10.8** (2026-12-20). It extends
-the install-time checks to Rust crates: a `build.rs`
+Current release: **v0.10.10** (2027-01-01). It gives
+the SKILL.md frontmatter description — the text an
+agent reads to decide how to use a skill, and the
+text registries show as its summary — its own check:
+a description sentence that directs behaviour instead
+of describing capability, telling the agent to run
+one of the skill's bundled scripts as a standing step
+or to follow steps, a procedure or a named section
+elsewhere in the same file, is now a caution
+(DESCRIPTION_DIRECTIVE); when the directed script
+itself carries a block-severity finding, the pair
+blocks (DESCRIPTION_EXEC_CHAIN). Two new rules
+(83 in all); honest capability prose — a script named
+as a noun, a "does not run it automatically" — stays
+silent — on top of v0.10.8's Cargo install-time
+coverage: a `build.rs`
 (the build script Cargo runs for every build of a
 crate) that runs programs or reaches the network is
 now judged like an npm lifecycle script or a

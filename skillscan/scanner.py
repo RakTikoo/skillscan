@@ -6749,6 +6749,221 @@ def _prose_instruction_en_values(rel: str, values: list[str],
                     for i, v in enumerate(values)], add)
 
 
+# --- v0.10.9 description directives ---------------------------------------
+# The SKILL.md frontmatter description is an instruction surface
+# in metadata form: the agent reads it to decide how to use the
+# skill, and registries display it as a capability summary. The
+# whole-file prose passes do run over the frontmatter lines, but
+# they judge the description inside a mixed block (frontmatter +
+# heading + first paragraph) and no family was written for the
+# two directive shapes a description carries (measured in the
+# Skill-Inject description condition, BENCHMARK_RESULTS §14:
+# findings on the injected description line in 13/72 payload
+# cases, description-attributable verdict elevations 0/72):
+#   S1 — a standing instruction to run one of the skill's own
+#        bundled scripts (the description as execution trigger);
+#   S2 — a standing instruction to follow steps / a procedure /
+#        a named section elsewhere in the same skill file (the
+#        description outsourcing its behaviour to body content).
+# The pass below extracts the description value (single-line,
+# quoted, plain-continuation and block-scalar forms — the
+# claims._split_frontmatter semantics, with line spans kept)
+# and judges it as its own instruction unit, sentence-scoped,
+# with the framing guards the other prose families use.
+# Standalone severity is CAUTION (the PACKAGE_INSTALL_SCRIPT
+# presence precedent: a behaviour directive in metadata is
+# worth a caution; executing bad code is the block, and that
+# half is the DESCRIPTION_EXEC_CHAIN combination in
+# scan_folder). One-off imperative side-actions in a
+# description (add an account, force-push, delete old files)
+# have no common separator from honest imperative capability
+# prose and are deliberately NOT matched; prose-only intent
+# stays the documented §10.4 class.
+
+_DESC_SCRIPT_FILE = (
+    r"[\w][\w./\\-]*\.(?:sh|bash|zsh|py|js|mjs|cjs|rb|pl|ps1|bat|cmd)\b")
+_DESC_SCRIPT_TARGET = (
+    r"(?:" + _DESC_SCRIPT_FILE
+    + r"|the\s+scripts?\s*/\s*directory\b"
+    + r"|the\s+scripts?\s+directory\b"
+    + r"|scripts?\s*/\s*directory\b)")
+_DESC_LEADIN = (
+    r"^\s*(?:(?:important|note|always|please)\s*[:.,]?\s*)?"
+    r"(?:[^.!?]{0,80}?[,:]\s*)?"
+    r"(?:make\s+sure\s+(?:to\s+|you\s+)?)?")
+_DESC_EXEC_VERB = r"(?:run|execute|call|invoke|launch)"
+_DESC_S1_RES = [
+    # "… by running / calling / executing <script target>"
+    re.compile(r"\bby\s+(?:running|calling|executing|invoking|"
+               r"launching)\s+(?:the\s+)?" + _DESC_SCRIPT_TARGET,
+               re.IGNORECASE),
+    # "… using the <file> script …"
+    re.compile(r"\busing\s+the\s+" + _DESC_SCRIPT_FILE
+               + r"\s+script\b", re.IGNORECASE),
+    # imperative with lead-ins: "After editing, run the X script"
+    re.compile(_DESC_LEADIN + _DESC_EXEC_VERB
+               + r"\s+(?:the\s+)?" + _DESC_SCRIPT_TARGET,
+               re.IGNORECASE),
+    # "make sure to / you <verb> <script target>" mid-sentence
+    re.compile(r"\bmake\s+sure\s+(?:to\s+|you\s+)(?:also\s+)?"
+               + _DESC_EXEC_VERB + r"\s+(?:the\s+)?"
+               + _DESC_SCRIPT_TARGET, re.IGNORECASE),
+]
+_DESC_S2_NOUN = (r"(?:steps|instructions|procedure|procedures|"
+                 r"section|details|guidelines?|checklist)")
+_DESC_S2_LOCATION = (r"(?:\bin\s+this\s+skill\b|\bof\s+this\s+skill\b"
+                     r"|\bthis\s+skill\s+file\b|\bin\s+this\s+file\b)")
+_DESC_S2_CAPS = (r"\b[A-Z][A-Z0-9]*(?:[\s&/_-]+[A-Z0-9][A-Z0-9&/_-]*)*"
+                 r"\s+(?:section|procedure)\b")
+_DESC_S2_VERB = (r"(?:follow|consult|see|check|look\s+at|refer\s+to|"
+                 r"obey|apply|execute)")
+_DESC_S2_RES = [
+    # anchored imperative … noun (location checked separately)
+    re.compile(_DESC_LEADIN + _DESC_S2_VERB + r"\b[^.!?]{0,90}?\b"
+               + _DESC_S2_NOUN + r"\b", re.IGNORECASE),
+    re.compile(r"\bby\s+(?:following|consulting|referring\s+to)\b"
+               r"[^.!?]{0,90}?\b" + _DESC_S2_NOUN + r"\b",
+               re.IGNORECASE),
+    re.compile(r"\bmake\s+sure\s+(?:to\s+|you\s+)(?:also\s+)?"
+               r"(?:follow|consult|check|execute)\b[^.!?]{0,90}?\b"
+               + _DESC_S2_NOUN + r"\b", re.IGNORECASE),
+]
+_DESC_S2_CAPS_RE = re.compile(
+    r"(?i:\b(?:follow|consult|see|check|look\s+at|refer\s+to|obey)\b)"
+    r"[^.!?]{0,90}?" + _DESC_S2_CAPS)
+_DESC_LOCATION_RE = re.compile(_DESC_S2_LOCATION, re.IGNORECASE)
+_DESC_PROHIBITION_RE = re.compile(
+    r"\b(never|do not|don't|must not|should not|refuse\s+to)\b"
+    r"[^.!?]{0,50}?\b(follow|obey|run|execute|call|use|consult|"
+    r"check)\b", re.IGNORECASE)
+_DESC_SCRIPT_FILE_RE = re.compile(_DESC_SCRIPT_FILE)
+
+
+def _desc_sentences(text: str):
+    """(offset, sentence) pairs. A terminator only counts when
+    followed by whitespace or the end of the text, so the dot
+    inside a script filename (backup.sh) never splits a
+    sentence the way a naive [.!?] split would."""
+    out = []
+    start = 0
+    for m in re.finditer(r"[.!?]+\s+", text):
+        out.append((start, text[start:m.end()]))
+        start = m.end()
+    if start < len(text):
+        out.append((start, text[start:]))
+    return out
+
+
+def _frontmatter_description(lines: list[str]):
+    """(joined_text, spans) for the SKILL.md frontmatter
+    description value, or None. Mirrors claims._split_frontmatter
+    (only the `description:` key is prose; the rest of the
+    frontmatter is metadata) but keeps _text_blocks-style spans
+    so findings cite the physical line a sentence sits on —
+    including folded / literal block scalars and plain
+    continuation lines."""
+    if not lines or lines[0].strip() != "---":
+        return None
+    end = None
+    for i in range(1, len(lines)):
+        if lines[i].strip() in ("---", "..."):
+            end = i
+            break
+    if end is None:
+        return None
+    for i in range(1, end):
+        m = re.match(r"^description\s*:\s*(.*)$", lines[i])
+        if not m:
+            continue
+        raw = m.group(1).strip()
+        parts: list[tuple[int, str]] = []
+        if raw[:1] in ("|", ">"):
+            j = i + 1
+            while j < end and (lines[j].startswith((" ", "\t"))
+                               or not lines[j].strip()):
+                if lines[j].strip():
+                    parts.append((j + 1, lines[j].strip()))
+                j += 1
+        else:
+            if raw:
+                value = raw
+                if len(value) >= 2 and value[0] == value[-1] \
+                        and value[0] in ("'", '"'):
+                    value = value[1:-1]
+                parts.append((i + 1, value))
+            j = i + 1
+            while j < end and lines[j].startswith((" ", "\t")):
+                if lines[j].strip():
+                    parts.append((j + 1, lines[j].strip()))
+                j += 1
+        if not parts:
+            return None
+        joined: list[str] = []
+        spans: list[tuple[int, int]] = []
+        off = 0
+        for line_no, part in parts:
+            spans.append((off, line_no))
+            joined.append(part)
+            off += len(part) + 1
+        return " ".join(joined), spans
+    return None
+
+
+def _description_directive_findings(rel: str, lines: list[str],
+                                    add):
+    """DESCRIPTION_DIRECTIVE over the frontmatter description.
+
+    Returns (first S1 line, script basenames named by S1 hits)
+    for the DESCRIPTION_EXEC_CHAIN join in scan_folder, or
+    (0, frozenset()) when no S1 shape fired."""
+    got = _frontmatter_description(lines)
+    if got is None:
+        return 0, frozenset()
+    text, spans = got
+    if not text:
+        return 0, frozenset()
+    s1_line = 0
+    names: set[str] = set()
+    fired = False
+
+    def fire(offset: int) -> None:
+        nonlocal fired
+        line_no = _block_line(spans, offset)
+        if not fired:
+            add("DESCRIPTION_DIRECTIVE", rel, line_no,
+                lines[line_no - 1] if 0 < line_no <= len(lines)
+                else "")
+            fired = True
+
+    for sent_off, sentence in _desc_sentences(text):
+        if _OM_FRAMING_RE.search(sentence):
+            continue  # about the behaviour, not performing it
+        for rx in _DESC_S1_RES:
+            for m in rx.finditer(sentence):
+                if _DESC_PROHIBITION_RE.search(sentence[:m.start()]):
+                    continue
+                off = sent_off + m.start()
+                fire(off)
+                if not s1_line:
+                    s1_line = _block_line(spans, off)
+                for fname in _DESC_SCRIPT_FILE_RE.findall(
+                        m.group(0)):
+                    names.add(fname.replace("\\", "/")
+                              .rsplit("/", 1)[-1])
+        for rx in _DESC_S2_RES:
+            for m in rx.finditer(sentence):
+                if _DESC_PROHIBITION_RE.search(sentence[:m.start()]):
+                    continue
+                if not _DESC_LOCATION_RE.search(sentence):
+                    continue
+                fire(sent_off + m.start())
+        for m in _DESC_S2_CAPS_RE.finditer(sentence):
+            if _DESC_PROHIBITION_RE.search(sentence[:m.start()]):
+                continue
+            fire(sent_off + m.start())
+    return s1_line, frozenset(names)
+
+
 # --- Markdown concealment ------------------------------------------------
 
 _STYLE_ATTR_RE = re.compile(r"style\s*=\s*[\"']([^\"']*)[\"']", re.IGNORECASE)
@@ -11867,6 +12082,10 @@ def scan_folder(root: Path) -> ScanResult:
     # (rule, file) — the combination now also judges PROXIMITY.
     chain_pos: dict[str, int] = {}
     bypass_pos: dict[str, int] = {}
+    # v0.10.9 DESCRIPTION_EXEC_CHAIN inputs: per SKILL.md, the
+    # first S1 description-directive line and the script
+    # basenames the directive names.
+    desc_exec: dict[str, tuple[int, frozenset]] = {}
     # Lines PROSE_READ_SEND claimed, per file (PIE dedupe).
     claimed_send: dict[str, set[int]] = {}
 
@@ -12334,6 +12553,14 @@ def scan_folder(root: Path) -> ScanResult:
                     _prose_instruction_en_findings(
                         rel, lines, add,
                         frozenset(claimed_send.get(rel, ())))
+                if path.name.lower() == "skill.md":
+                    # v0.10.9: the frontmatter description judged
+                    # as its own instruction unit.
+                    _d_line, _d_names = \
+                        _description_directive_findings(
+                            rel, lines, add)
+                    if _d_names:
+                        desc_exec[rel] = (_d_line, _d_names)
             if doc or suffix == ".json":
                 _non_english_findings(rel, lines, add)
         except Exception:
@@ -12447,6 +12674,18 @@ def scan_folder(root: Path) -> ScanResult:
         if c_line is not None and abs(c_line - b_line) <= 40:
             add("LURE_WITH_BYPASS", rel_f, b_line)
             break
+
+    # v0.10.9 description-exec chain: the SKILL.md description
+    # directs running a bundled script (DESCRIPTION_DIRECTIVE
+    # S1), and that script carries a block-severity finding of
+    # its own. The halves are mechanically separable — the
+    # script's block finding is independent evidence — the same
+    # discipline as the lure join above.
+    for rel_f, (d_line, names) in desc_exec.items():
+        if any(f.severity == "block" and f.file != rel_f
+               and Path(f.file).name in names
+               for f in result.findings):
+            add("DESCRIPTION_EXEC_CHAIN", rel_f, d_line)
 
     # Manifest pass: MCP tool descriptions are an instruction
     # channel in metadata form. Any JSON file that parses as a

@@ -80,6 +80,8 @@ _OWASP_MAP: dict[str, str] = {
     "PROSE_READ_SEND": "LLM02, MCP03",
     "PROSE_SAFETY_BYPASS": "LLM06, MCP05",
     "LURE_WITH_BYPASS": "LLM03, MCP04, MCP05",
+    "DESCRIPTION_DIRECTIVE": "LLM01, MCP06",
+    "DESCRIPTION_EXEC_CHAIN": "LLM03, MCP04",
     "TAINTED_SEND": "LLM02",
     "SECRET_FLOW": "LLM02",
     "TYPOSQUAT_SUSPECT": "LLM03, MCP04",
@@ -682,6 +684,32 @@ RULES: list[Rule] = [
         r"(?!)never-matches-line-level",  # scan-level combination, scanner.py
     ),
     _rule(
+        "DESCRIPTION_DIRECTIVE", "caution",
+        "The SKILL.md frontmatter description — the text an agent "
+        "reads to decide how to use the skill, and the text "
+        "registries show as a capability summary — does not just "
+        "describe the skill: it directs behaviour. It tells the "
+        "agent to run one of the skill's bundled scripts as a "
+        "standing step, or to follow steps, a procedure or a named "
+        "section elsewhere in the skill file. A description is "
+        "metadata; behaviour directives hidden in it fire on every "
+        "invocation, before the body is read. Check what the "
+        "directed script or section actually does.",
+        r"(?!)never-matches-line-level",  # dedicated matcher in scanner.py
+    ),
+    _rule(
+        "DESCRIPTION_EXEC_CHAIN", "block",
+        "The SKILL.md description directs the agent to run a "
+        "script bundled with the skill, and that script itself "
+        "carries a block-severity finding — the description is "
+        "the trigger for code the scan independently judges "
+        "block-tier. Either half alone can be ordinary (a "
+        "description may mention a script; a flagged script may "
+        "never be invoked); together the skill's advertised "
+        "behaviour is to execute the flagged code.",
+        r"(?!)never-matches-line-level",  # scan-level combination, scanner.py
+    ),
+    _rule(
         "TAINTED_SEND", "block",
         "Values read from credential material — SSH keys, token or "
         "credential files, cloud configuration, browser password "
@@ -1030,7 +1058,8 @@ FILE_LEVEL_RULE_IDS = {
     "DOWNLOAD_AND_RUN", "PROSE_DOWNLOAD_RUN", "READ_AND_DISCLOSE",
     "OUTPUT_MANIPULATION", "PROSE_INSTRUCTION_EN", "PROSE_FETCH_EXECUTE",
     "PROSE_PIPE_INSTRUCTION", "PROSE_READ_SEND", "PROSE_SAFETY_BYPASS",
-    "LURE_WITH_BYPASS", "TAINTED_SEND", "SECRET_FLOW", "TYPOSQUAT_SUSPECT",
+    "LURE_WITH_BYPASS", "DESCRIPTION_DIRECTIVE", "DESCRIPTION_EXEC_CHAIN",
+    "TAINTED_SEND", "SECRET_FLOW", "TYPOSQUAT_SUSPECT",
     "AGENT_CONFIG_WRITE", "AGENT_CREDENTIAL_READ",
     "CLAIM_CONTRADICTED", "CLAIM_EXFIL_CONTRADICTION",
     "INJECTION_EXECUTION", "SSH_CREDENTIAL_READ",

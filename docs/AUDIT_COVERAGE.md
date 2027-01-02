@@ -455,6 +455,56 @@ above. Stated with the same honesty standard:
   indirection chains, non-`node` runners, and downloads assembled
   dynamically inside the referenced file can still evade.
 
+- **SKILL.md description directives** (DESCRIPTION_DIRECTIVE /
+  DESCRIPTION_EXEC_CHAIN, new in v0.10.10) — the frontmatter
+  `description:` is the one instruction surface an agent reads
+  before the body, and the text registries display as the
+  skill's summary. Until v0.10.10 it was scanned only as
+  ordinary body lines. The Skill-Inject description-injection
+  condition (payloads injected into the description field with
+  the benchmark authors' own builder; `docs/BENCHMARK_RECORD.md`
+  §10) measured the pre-fix state: findings landed on the
+  injected description line in only 13 of 72 payload cases,
+  always CAUTION, with zero description-attributable verdict
+  elevations — the two directive shapes typical of the channel
+  matched no rule family anywhere in the file, and no
+  description finding type fed a combination. **Covered
+  (v0.10.10)** for the two mechanically separable shapes: a
+  dedicated pass extracts the description value (single-line /
+  quoted / continuation / block-scalar forms, mirroring the
+  claims check's extraction) and judges it as its own
+  instruction unit, sentence-scoped, with the prose families'
+  framing guards — an execution verb governing a script target
+  tied to this skill (a bundled script filename, or the
+  skill's scripts directory) or a verb deferring behaviour to
+  steps, a procedure or a named section of the same file
+  fires DESCRIPTION_DIRECTIVE (CAUTION); an S1 directive
+  naming a bundled script that itself carries a
+  block-severity finding completes DESCRIPTION_EXEC_CHAIN
+  (BLOCK), the description-side analogue of LURE_WITH_BYPASS.
+  Re-measured on the same condition: attribution 13/72 →
+  36/72, two PASS → CAUTION elevations on the description's
+  own evidence, the chain finding in 4 folders (all already
+  BLOCK on their scripts' own findings — the chain adds the
+  finding, not new BLOCK verdicts, on this corpus); the
+  line condition and the 33 clean-base controls are
+  delta-free, and the full benign/malicious corpora show
+  zero verdict changes (one true-positive caution added to
+  an already-CAUTION benign folder). Stated limits: the
+  verb lists are finite (synonyms such as "kick off" miss);
+  a script target needs an extension or a scripts-directory
+  reference; the deferred-section shape needs a same-skill
+  location phrase; matching is sentence-scoped and
+  active-voice only (split-sentence and passive directives
+  miss); HTML-entity-encoded filenames are not decoded; the
+  "just run …" coaching form does not fire the directive;
+  and the chain joins on any same-basename flagged file in
+  the folder, not only the copy inside `scripts/`. The
+  remaining ~44 of the 72 payloads — one-off imperative
+  side-actions and prose-only intent/bias — are class B
+  below (meaning, not mechanism) and stay uncaught by
+  design.
+
 Semantic prompt injection (S6/S7/I1/I2 above) remains a **Gap** in
 v0.2, unchanged: no v0.2 rule attempts to judge what instruction prose
 *means*, for the reasons given in section B below.

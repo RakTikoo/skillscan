@@ -86,10 +86,10 @@ def main() -> int:
 
     sys.path.insert(0, str(ROOT))
     import skillscan
-    check("version-is-0.10.8", skillscan.__version__ == "0.10.8",
+    check("version-is-0.10.10", skillscan.__version__ == "0.10.10",
           skillscan.__version__)
     from skillscan.rules import RULES
-    check("rule-count-81", len(RULES) == 81, f"{len(RULES)} rules")
+    check("rule-count-83", len(RULES) == 83, f"{len(RULES)} rules")
     new_ids = {"OUTPUT_MANIPULATION", "PROSE_INSTRUCTION_EN",
                "PROSE_FETCH_EXECUTE", "PROSE_PIPE_INSTRUCTION",
                "PROSE_READ_SEND", "PROSE_SAFETY_BYPASS",

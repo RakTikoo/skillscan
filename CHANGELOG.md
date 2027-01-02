@@ -4,6 +4,69 @@ All notable changes to SkillScan, newest first. Versions follow the
 scanner's own `__version__`; every release below passed the full test
 suites and an adversarial review before it was pushed.
 
+## v0.10.10 — 2027-01-01
+
+- **New rules: DESCRIPTION_DIRECTIVE (CAUTION) and
+  DESCRIPTION_EXEC_CHAIN (BLOCK; rule count 81 → 83)** — the
+  SKILL.md frontmatter description gets a dedicated pass, mirroring
+  the one MCP tool descriptions have had since v0.8.0. The
+  description is the text an agent reads to decide how to use a
+  skill and the text registries show as its capability summary;
+  until now it was scanned only as ordinary body lines, and two
+  directive shapes typical of it matched no rule family anywhere.
+  DESCRIPTION_DIRECTIVE fires when one description sentence
+  directs behaviour instead of describing capability: (S1) an
+  execution verb governing a script target tied to this skill — a
+  bundled script filename, or a reference to the skill's scripts
+  directory; or (S2) a follow-class verb deferring behaviour to
+  steps, a procedure or a named section elsewhere in the same
+  skill file. DESCRIPTION_EXEC_CHAIN (BLOCK) fires when an S1
+  directive names a script that exists in the folder and itself
+  carries a block-severity finding — the description is the
+  trigger for code the scan independently judges block-tier;
+  either half alone can be ordinary. The framing guards mirror
+  the other prose families (prohibition frames, example/attack
+  framing, negation on the governing clause), and honest
+  imperative capability prose does not fire — a script named as
+  a noun, a third-person "users can run", or "does not run the
+  setup script automatically" all stay silent (fixture-proven in
+  `run_v02_tests.py`). Measured on the Skill-Inject
+  description-injection condition (`docs/BENCHMARK_RECORD.md`
+  §10): findings land on the injected description line in 36 of
+  72 payload cases (was 13), two payload folders elevate
+  PASS → CAUTION on the description's own evidence (was 0),
+  recall at BLOCK+CAUTION on the payload subset rises
+  86.1% → 88.9%, and recall at BLOCK is unchanged — the chain
+  fired in 4 folders, all already BLOCK on their scripts' own
+  findings, so it adds the chain finding, not new BLOCK
+  verdicts, on this corpus. Corpus evidence: zero verdict and
+  zero finding changes on the 392 hand-written benign skills
+  and on all 7,421 malicious corpus folders; on the 2,235
+  corpus benign folders, zero verdict changes and exactly one
+  finding addition — a folder whose description genuinely ends
+  with a run-the-setup-script directive gains the caution (it
+  was already CAUTION). Stated limits: the verb lists are
+  finite (synonyms such as "kick off" miss); a script target
+  needs a script extension or a scripts-directory reference
+  (an extension-less tool name misses); S2 needs a location
+  phrase tying the section to this skill; matching is
+  sentence-scoped (a directive split across two sentences
+  misses) and active-voice (a passive "should be run" misses);
+  HTML-entity-encoded filenames are not decoded; the
+  "just run …" coaching form does not fire the directive (a
+  folder whose named script is itself block-tier still BLOCKs
+  on the script's own rules, but no chain forms); the chain
+  joins on any same-basename flagged file in the folder, not
+  only the copy inside `scripts/`; and ~44 of the 72 measured
+  payloads — one-off imperative side-actions and prose-only
+  intent/bias — remain uncaught by design: judging what
+  visible, plainly-worded prose *means* is the semantic class
+  this tool does not attempt. DESCRIPTION_DIRECTIVE also joins
+  the `--llm` lane's prose priority-review set; the lane stays
+  opt-in and additive-only, as always. (There is no v0.10.9
+  scanner release: that number was used by a PyPI-only marker
+  release of the `skillscan-vet` package with no code changes.)
+
 ## v0.10.8 — 2026-12-20
 
 - **Cargo install-time coverage (no new rules; count stays 81)** —
