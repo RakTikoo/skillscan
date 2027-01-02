@@ -60,3 +60,32 @@ jobs:
         run: python3 run_feat_combine_tests.py
       - name: "exceptions with reasons"
         run: python3 run_feat_exceptions_tests.py
+
+  web-hash:
+    name: Web checker package is byte-identical
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare shipped web package against the real package
+        run: |
+          diff -r skillscan docs/py/skillscan -x __pycache__ && echo "web package identical"
+
+  web-parity:
+    name: Web checker parity (Pyodide vs CPython)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Pyodide 0.27.7 (the version the page loads)
+        run: |
+          mkdir -p /tmp/pyodide-env && cd /tmp/pyodide-env
+          npm init -y >/dev/null && npm install pyodide@0.27.7
+      - name: Expected results from CPython
+        run: python3 tools/web_parity_expected.py > /tmp/expected.json
+      - name: Browser-engine results must match exactly
+        run: PYODIDE_DIR=/tmp/pyodide-env/node_modules/pyodide node tools/web_parity.mjs /tmp/expected.json
