@@ -28,7 +28,10 @@ warns but never fails), `format` (default `text`), `python-version`
 branch on the result. A scanner error (exit 3) always fails the job:
 "could not scan" must never look like "passed". The action also writes
 a short step summary (verdict + a "Checked by SkillScan" link) to the
-run's summary page.
+run's summary page; the write was exercised in run
+[53255982617](https://github.com/RakTikoo/skillscan-gate-test/actions/runs/53255982617)
+of the same test repo (the step log shows the summary block executing
+with the attribution line, and the step succeeded).
 
 Verified end-to-end on 2027-01-01 in the test repo
 [RakTikoo/skillscan-gate-test](https://github.com/RakTikoo/skillscan-gate-test)
